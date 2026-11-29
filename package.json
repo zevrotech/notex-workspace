@@ -1,0 +1,21 @@
+{
+  "name": "notex-workspace",
+  "version": "1.0.0",
+  "description": "NoteX - Full-Stack SaaS Notes, Kanban Tasks, Knowledge Graph & AI Workspace",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1"
+  }
+}
