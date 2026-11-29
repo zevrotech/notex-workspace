@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoteX Workspace</title>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Dancing+Script:wght@600&family=Fira+Code:wght@500&family=Inter:wght@500;700&family=JetBrains+Mono:wght@500&family=Lora:ital,wght@0,500;0,700;1,400&family=Merriweather:wght@400;700&family=Montserrat:wght@500;700&family=Oswald:wght@500;700&family=Pacifico&family=Playfair+Display:wght@600;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Poppins:wght@500;700&family=Roboto+Slab:wght@500;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dark">
+<%
+    const safeNotes = typeof notes !== 'undefined' && Array.isArray(notes) ? notes : [];
+    const safeTasks = typeof tasks !== 'undefined' && Array.isArray(tasks) ? tasks : [];
+    const safeLinks = typeof noteLinks !== 'undefined' && Array.isArray(noteLinks) ? noteLinks : [];
+    const safeCounts = typeof counts !== 'undefined' && counts ? counts : { active: 0, pinned: 0, favorites: 0, archived: 0, trashed: 0 };
+    const safeStats = typeof stats !== 'undefined' && stats ? stats : { totalNotes: 0, tasksCompleted: 0, tasksPending: 0 };
+    const activeNotesForLink = safeNotes.filter(n => !n.is_trashed && !n.is_archived);
+%>
+
+<% if (!user) { %>
+    <div class="auth-wrapper">
+        <div class="auth-glow"></div>
+        <div class="auth-card">
+            <div class="auth-logo">
+                <div class="brand-lockup">
+                    <div class="brand-mark">
+                        <svg viewBox="0 0 100 100" width="22" height="22" fill="none">
+                            <path d="M26 74V32C26 26.5 32.5 23.5 36.5 27.5L63.5 54.5C67.5 58.5 74 55.5 74 50V44" stroke="white" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M74 44V68C74 73.5 67.5 76.5 63.5 72.5L46 55" stroke="rgba(255,255,255,0.75)" stroke-width="14" stroke-linecap="round"/>
+                            <path d="M73 14 L76 23 L85 26 L76 29 L73 38 L70 29 L61 26 L70 23 Z" fill="white"/>
+                        </svg>
+                    </div>
+                    <span class="brand-title">Note<span class="brand-accent">X</span></span>
+                </div>
+
+                <button class="circle-btn" type="button" onclick="toggleDark()" title="Toggle Theme">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
+            </div>
+
+            <p class="auth-subtitle">Your neon-fast workspace for notes, tasks &amp; deep focus.</p>
+
+            <% if (authError) { %>
+                <div class="auth-error"><%= authError %></div>
+            <% } %>
+
+            <div class="auth-tabs">
+                <button type="button" class="auth-tab active" id="loginTabBtn" onclick="switchAuth('login')">Sign In</button>
+                <button type="button" class="auth-tab" id="regTabBtn" onclick="switchAuth('register')">Create Account</button>
+            </div>
+
+            <form id="loginForm" action="/auth/login" method="POST" class="auth-form">
+                <label>Email Address</label>
+                <input type="email" name="email" required placeholder="name@example.com">
+
+                <label>Password</label>
+                <input type="password" name="password" required placeholder="Enter your password">
+
+                <button type="submit" class="btn-primary auth-submit">Sign In</button>
+            </form>
+
+            <form id="registerForm" action="/auth/register" method="POST" class="auth-form" style="display:none;">
+                <label>Full Name</label>
+                <input type="text" name="name" required placeholder="Your Name">
+
+                <label>Email Address</label>
+                <input type="email" name="email" required placeholder="name@example.com">
+
+                <label>Password</label>
+                <input type="password" name="password" required minlength="4" placeholder="Create password">
+
+                <button type="submit" class="btn-primary auth-submit">Create Free Account</button>
+            </form>
+        </div>
+    </div>
+
+<% } else { %>
+
+    <div class="mobile-drawer-overlay" id="drawerOverlay" onclick="toggleMobileSidebar()"></div>
+
+    <div class="container">
+        <div class="main-content">
+            <!-- STICKY TOP BAR -->
+            <header class="top-bar">
+                <div class="brand-lockup">
+                    <div class="brand-mark">
+                        <svg viewBox="0 0 100 100" width="22" height="22" fill="none">
+                            <path d="M26 74V32C26 26.5 32.5 23.5 36.5 27.5L63.5 54.5C67.5 58.5 74 55.5 74 50V44" stroke="white" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M74 44V68C74 73.5 67.5 76.5 63.5 72.5L46 55" stroke="rgba(255,255,255,0.75)" stroke-width="14" stroke-linecap="round"/>
+                            <path d="M73 14 L76 23 L85 26 L76 29 L73 38 L70 29 L61 26 L70 23 Z" fill="white"/>
+                        </svg>
+                    </div>
+                    <span class="brand-title">Note<span class="brand-accent">X</span></span>
+                </div>
+
+                <div class="search-wrap">
+                    <svg class="search-svg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" id="searchBox" class="search-box" placeholder="Search notes, tasks or #tag..." oninput="handleGlobalSearch()">
+                    <kbd class="kbd-hint">Ctrl K</kbd>
+                </div>
+
+                <div class="top-buttons">
+                    <div class="user-chip">
+                        <span class="user-avatar" id="topUserAvatar"><%= user.name.charAt(0).toUpperCase() %></span>
+                        <span class="user-name-label" id="topUserName"><%= user.name %></span>
+                        <span class="role-badge <%= user.role %>"><%= user.role.toUpperCase() %></span>
+                    </div>
+
+                    <div class="dropdown">
+                        <button class="btn-primary" type="button" onclick="toggleDropdown(event)" title="Shortcut: N">
+                            <svg class="icon-svg-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <span>Create</span>
+                        </button>
+                        <div class="dropdown-menu" id="noteMenu">
+                            <button type="button" onclick="openPopup('text')">
+                                <svg class="icon-svg-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                Rich Text Note
+                            </button>
+                            <button type="button" onclick="openPopup('checklist')">
+                                <svg class="icon-svg-sm" viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                                Checklist Note
+                            </button>
+                            <button type="button" onclick="openTaskModal()">
+                                <svg class="icon-svg-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+                                New Task (Kanban)
+                            </button>
+                        </div>
+                    </div>
+
+                    <button class="circle-btn" id="notifBellBtn" type="button" onclick="requestNotificationPermission()" title="Enable Reminder Alerts">
+                        <svg class="icon-svg" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    </button>
+
+                    <button class="circle-btn mobile-only" type="button" onclick="toggleMobileSidebar()" title="Tools & Reminders">
+                        <svg class="icon-svg" viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                    </button>
+
+                    <button class="circle-btn" type="button" onclick="toggleDark()" title="Toggle Theme">
+                        <svg class="icon-svg" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                    </button>
+
+                    <a href="/auth/logout" class="circle-btn" title="Logout">
+                        <svg class="icon-svg" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    </a>
+                </div>
+            </header>
+
+            <!-- WORKSPACE MODE SWITCHER -->
+            <div class="workspace-switcher">
+                <button type="button" class="ws-tab active" id="wsNotesBtn" onclick="switchWorkspace('notes')">
+                    <svg class="icon-svg-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    <span>Notes</span>
+                    <span class="ws-pill" id="wsNotesCount"><%= safeCounts.active %></span>
+                </button>
+                <button type="button" class="ws-tab" id="wsTasksBtn" onclick="switchWorkspace('tasks')">
+                    <svg class="icon-svg-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+                    <span>Tasks &amp; Kanban</span>
+                    <span class="ws-pill" id="wsTasksCount"><%= safeTasks.length %></span>
+                </button>
+                <button type="button" class="ws-tab" id="wsAnalyticsBtn" onclick="switchWorkspace('analytics')">
+                    <svg class="icon-svg-sm" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                    <span>Analytics</span>
+                </button>
+                <button type="button" class="ws-tab" id="wsSettingsBtn" onclick="switchWorkspace('settings')">
+                    <svg class="icon-svg-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    <span>Settings</span>
+                </button>
+            </div>
+
+            <!-- TOP 3 DASHBOARD STATISTICS -->
+            <section class="stats-bar">
+                <div class="stat-card stat-cyan">
+                    <div class="stat-icon">
+                        <svg class="icon-svg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    </div>
+                    <div>
+                        <span class="stat-label">Total Notes</span>
+                        <h3 class="stat-value" id="statTotalNotes"><%= safeStats.totalNotes %></h3>
+                    </div>
+                </div>
+
+                <div class="stat-card stat-emerald">
+                    <div class="stat-icon">
+                        <svg class="icon-svg" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                    </div>
+                    <div>
+                        <span class="stat-label">Tasks Completed</span>
+                        <h3 class="stat-value" id="statTasksDone"><%= safeStats.tasksCompleted %></h3>
+                    </div>
+                </div>
+
+                <div class="stat-card stat-amber">
+                    <div class="stat-icon">
+                        <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </div>
+                    <div>
+                        <span class="stat-label">Pending Tasks</span>
+                        <h3 class="stat-value" id="statTasksPending"><%= safeStats.tasksPending %></h3>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== NOTES WORKSPACE ==================== -->
+            <div id="notesWorkspace">
+                <section class="filter-bar">
+                    <div class="tabs">
+                        <button class="tab active" data-view="all" onclick="filterNotes('all', this)">All (<span id="totalCount"><%= safeCounts.active %></span>)</button>
+                        <button class="tab" data-view="pinned" onclick="filterNotes('pinned', this)">Pinned (<span id="tabCountPinned"><%= safeCounts.pinned %></span>)</button>
+                        <button class="tab" data-view="favorites" onclick="filterNotes('favorites', this)">Favorites (<span id="tabCountFav"><%= safeCounts.favorites %></span>)</button>
+                        <button class="tab" data-view="Work" onclick="filterNotes('Work', this)">Work</button>
+                        <button class="tab" data-view="Dev" onclick="filterNotes('Dev', this)">Dev</button>
+                        <button class="tab" data-view="Personal" onclick="filterNotes('Personal', this)">Personal</button>
+                        <button class="tab" data-view="archived" onclick="filterNotes('archived', this)">Archive (<span id="tabCountArchive"><%= safeCounts.archived %></span>)</button>
+                        <button class="tab tab-trash" data-view="trashed" onclick="filterNotes('trashed', this)">Trash (<span id="tabCountTrash"><%= safeCounts.trashed %></span>)</button>
+                    </div>
+
+                    <div class="filter-actions">
+                        <button type="button" id="activeTagBadge" class="active-tag-chip" style="display:none;" onclick="clearTagFilter()">
+                            <span id="activeTagLabel">#tag</span> ✕
+                        </button>
+
+                        <select id="sortSelect" class="custom-select sort-select" onchange="applyFilters()" title="Sort Notes">
+                            <option value="updated">Sort: Updated</option>
+                            <option value="created">Sort: Created</option>
+                            <option value="az">Sort: A–Z</option>
+                            <option value="za">Sort: Z–A</option>
+                        </select>
+
+                        <button class="circle-btn" id="bulkToggleBtn" onclick="toggleBulkMode()" title="Bulk Select Notes">
+                            <svg class="icon-svg" viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                        </button>
+
+                        <button class="circle-btn" onclick="openShortcutsModal()" title="Keyboard Shortcuts">
+                            <svg class="icon-svg" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
+                        </button>
+
+                        <button class="circle-btn" onclick="toggleView()" title="Toggle Grid / List View">
+                            <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- BULK SELECTION BAR -->
+                <div class="bulk-bar" id="bulkBar" style="display:none;">
+                    <div class="bulk-left">
+                        <span class="bulk-count"><strong id="bulkSelectedCount">0</strong> selected</span>
+                        <button type="button" class="btn-small secondary" onclick="selectAllVisible()">Select Visible</button>
+                    </div>
+                    <div class="bulk-actions">
+                        <button type="button" class="btn-small secondary" id="bulkArchiveBtn" onclick="runBulkAction('archive')">Archive</button>
+                        <button type="button" class="btn-small secondary" id="bulkRestoreBtn" style="display:none;" onclick="runBulkAction('restore')">Restore</button>
+                        <button type="button" class="btn-small danger-pill" id="bulkTrashBtn" onclick="runBulkAction('trash')">Move to Trash</button>
+                        <button type="button" class="btn-small danger-pill" id="bulkDeleteBtn" style="display:none;" onclick="runBulkAction('delete')">Delete Forever</button>
+                        <button type="button" class="btn-small secondary" onclick="toggleBulkMode(false)">Cancel</button>
+                    </div>
+                </div>
+
+                <!-- SKELETON LOADER -->
+                <div class="notes-grid skeleton-grid" id="skeletonGrid">
+                    <div class="skeleton-card"><div class="sk-line sk-title"></div><div class="sk-line"></div><div class="sk-line sk-short"></div></div>
+                    <div class="skeleton-card"><div class="sk-line sk-title"></div><div class="sk-line"></div><div class="sk-line sk-short"></div></div>
+                    <div class="skeleton-card"><div class="sk-line sk-title"></div><div class="sk-line"></div><div class="sk-line sk-short"></div></div>
+                </div>
+
+                <!-- NOTES GRID -->
+                <main class="notes-grid" id="notesBox" style="display:none;">
+                    <% safeNotes.forEach(note => { 
+                        const checklist = Array.isArray(note.checklist) ? note.checklist : [];
+                        const tagsArr = Array.isArray(note.tags) ? note.tags : [];
+                        const totalTasks = checklist.length;
+                        const doneTasks = checklist.filter(t => t.done).length;
+                        const percent = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
+                        const fontName = note.font_style || 'Plus Jakarta Sans';
+                        const cardColor = note.color || '#ffffff';
+                        const txtColor = note.text_color || '';
+                        const createdTs = new Date(note.created_at).getTime();
+                        const updatedTs = new Date(note.updated_at || note.created_at).getTime();
+                        const reminderIso = note.reminder_at ? new Date(note.reminder_at).toISOString() : '';
+                        const plainPreview = (note.content || '')
+                            .replace(/&nbsp;/gi, ' ')
+                            .replace(/&amp;/gi, '&')
+                            .replace(/&lt;/gi, '<')
+                            .replace(/&gt;/gi, '>')
+                            .replace(/&quot;/gi, '"')
+                            .replace(/<[^>]*>/g, ' ')
+                            .replace(/\s+/g, ' ')
+                            .trim();
+                        const linkCount = safeLinks.filter(l => l.source_note_id === note.id || l.target_note_id === note.id).length;
+                    %>
+                        <div class="card"
+                             onclick="openNoteView(this, event)"
+                             data-id="<%= note.id %>"
+                             data-cat="<%= note.category %>"
+                             data-pin="<%= Boolean(note.pinned) %>"
+                             data-fav="<%= Boolean(note.is_favorite) %>"
+                             data-archived="<%= Boolean(note.is_archived) %>"
+                             data-trashed="<%= Boolean(note.is_trashed) %>"
+                             data-created="<%= createdTs %>"
+                             data-updated="<%= updatedTs %>"
+                             data-reminder="<%= reminderIso %>"
+                             data-title="<%= (note.title || '').toLowerCase() %>"
+                             data-tags="<%= tagsArr.join(',') %>"
+                             data-bg="<%= cardColor %>"
+                             data-txt="<%= txtColor %>"
+                             data-type="<%= note.note_type %>"
+                             data-font="<%= fontName %>"
+                             data-img="<%= note.image_url || '' %>"
+                             data-draw="<%= note.drawing_data || '' %>"
+                             <%- `style="--note-bg: ${cardColor}; --note-txt: ${txtColor || 'var(--text)'}; font-family: '${fontName}', sans-serif;"` %>>
+
+                            <textarea class="note-raw-content" hidden><%= note.content || '' %></textarea>
+
+                            <div class="card-top">
+                                <div class="card-title-wrap">
+                                    <input type="checkbox" class="bulk-check" onclick="event.stopPropagation()" onchange="toggleCardSelection(this)">
+                                    <h3 class="title"><%= note.title %></h3>
+                                </div>
+
+                                <div class="actions actions-normal">
+                                    <button type="button" onclick="toggleFavorite(this)" class="circle-action fav-btn <%= note.is_favorite ? 'active' : '' %>" title="Favorite">
+                                        <svg class="icon-svg-sm" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                                    </button>
+                                    <button type="button" onclick="pinNote(this)" class="circle-action pin-btn <%= note.pinned ? 'active' : '' %>" title="Pin Note">
+                                        <svg class="icon-svg-sm" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+                                    </button>
+                                    <button type="button" onclick="editNote(this)" class="circle-action" title="Edit">
+                                        <svg class="icon-svg-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                                    </button>
+                                    <button type="button" onclick="duplicateNote(this)" class="circle-action" title="Duplicate">
+                                        <svg class="icon-svg-sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                    </button>
+                                    <button type="button" onclick="toggleArchive(this)" class="circle-action archive-btn" title="<%= note.is_archived ? 'Unarchive' : 'Archive' %>">
+                                        <svg class="icon-svg-sm" viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+                                    </button>
+                                    <button type="button" onclick="moveToTrash(this)" class="circle-action danger" title="Move to Trash">
+                                        <svg class="icon-svg-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                    </button>
+                                </div>
+
+                                <div class="actions actions-trash">
+                                    <button type="button" onclick="restoreNote(this)" class="circle-action restore-btn" title="Restore Note">
+                                        <svg class="icon-svg-sm" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                                    </button>
+                                    <button type="button" onclick="requestPermanentDelete(this)" class="circle-action danger" title="Delete Forever">
+                                        <svg class="icon-svg-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <% if (note.image_url) { %>
+                                <img src="<%= note.image_url %>" class="card-img" alt="Attachment" onerror="this.style.display='none'" onclick="openImageLightbox(this.src, event)">
+                            <% } %>
+
+                            <% if (note.drawing_data) { %>
+                                <img src="<%= note.drawing_data %>" class="card-img sketch-img" alt="Sketch" onerror="this.style.display='none'" onclick="openImageLightbox(this.src, event)">
+                            <% } %>
+
+                            <% if (note.note_type === 'checklist') { %>
+                                <div class="progress-box">
+                                    <div class="progress-info">
+                                        <span>Progress</span><span class="percent"><%= percent %>%</span>
+                                    </div>
+                                    <div class="bar-bg">
+                                        <div class="bar-fill" <%- `style="width: ${percent}%;"` %>></div>
+                                    </div>
+                                </div>
+                                <div class="todo-list">
+                                    <% checklist.forEach(item => { %>
+                                        <label class="<%= item.done ? 'done' : '' %>">
+                                            <input type="checkbox" <%= item.done ? 'checked' : '' %> onchange="updateBar(this)">
+                                            <span class="task-text"><%= item.text %></span>
+                                        </label>
+                                    <% }) %>
+                                </div>
+                            <% } else { %>
+                                <p class="text"><%= plainPreview %></p>
+                            <% } %>
+
+                            <% if (reminderIso) { %>
+                                <div class="note-reminder-chip">
+                                    ⏰ <span class="reminder-time-label" data-iso="<%= reminderIso %>"><%= new Date(note.reminder_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) %></span>
+                                </div>
+                            <% } %>
+
+                            <% if (tagsArr.length > 0) { %>
+                                <div class="card-tags">
+                                    <% tagsArr.forEach(tg => { %>
+                                        <button type="button" class="mini-tag" onclick="filterByTag('<%= tg %>', event)">#<%= tg %></button>
+                                    <% }) %>
+                                </div>
+                            <% } %>
+
+                            <div class="card-bottom">
+                                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                                    <span class="tag"><%= note.category %></span>
+                                    <span class="link-count-pill" data-link-badge="<%= note.id %>" <%- linkCount > 0 ? '' : 'style="display:none;"' %>>🔗 <span><%= linkCount %></span></span>
+                                    <% if (user.role === 'admin') { %>
+                                        <span class="author-tag"><%= note.author_name || 'User' %></span>
+                                    <% } %>
+                                </div>
+                                <span class="time"><%= new Date(note.updated_at || note.created_at).toLocaleDateString() %></span>
+                            </div>
+                        </div>
+                    <% }) %>
+                </main>
+
+                <!-- EMPTY STATE -->
+                <div class="empty-state" id="emptyState" style="display:none;">
+                    <div class="empty-icon">
+                        <svg class="icon-svg" viewBox="0 0 24 24" style="width:32px;height:32px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                    </div>
+                    <h3 id="emptyTitle">No notes found</h3>
+                    <p id="emptyDesc">Start capturing your ideas, checklists, and sketches in one place.</p>
+                    <div class="empty-actions" id="emptyActions">
+                        <button type="button" class="btn-primary" onclick="openPopup('text')">+ Create Rich Note</button>
+                        <button type="button" class="btn-secondary" onclick="openPopup('checklist')">+ Create Checklist</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== TASKS & KANBAN WORKSPACE ==================== -->
+            <div id="tasksWorkspace" style="display:none;">
+                <section class="task-toolbar">
+                    <div class="task-toolbar-left">
+                        <div class="mode-switch">
+                            <button type="button" class="mode-btn active" id="taskViewKanbanBtn" onclick="setTaskViewMode('kanban')">Kanban Board</button>
+                            <button type="button" class="mode-btn" id="taskViewListBtn" onclick="setTaskViewMode('list')">List View</button>
+                        </div>
+
+                        <select id="taskPriorityFilter" class="custom-select sort-select" onchange="renderTasksWorkspace()">
+                            <option value="all">Priority: All</option>
+                            <option value="high">High Priority</option>
+                            <option value="medium">Medium Priority</option>
+                            <option value="low">Low Priority</option>
+                        </select>
+
+                        <button type="button" id="calendarDateFilterChip" class="active-tag-chip" style="display:none;" onclick="clearCalendarDateFilter()">
+                            <span id="calendarDateFilterLabel">Date</span> ✕
+                        </button>
+                    </div>
+
+                    <button type="button" class="btn-primary" onclick="openTaskModal()">
+                        <svg class="icon-svg-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span>Add Task</span>
+                    </button>
+                </section>
+
+                <!-- OVERALL TASK PROGRESS BAR -->
+                <div class="task-progress-card">
+                    <div class="progress-info" style="margin-bottom:8px;">
+                        <span>Overall Task Completion</span>
+                        <span id="taskOverallPercent">0%</span>
+                    </div>
+                    <div class="bar-bg" style="height:9px;">
+                        <div class="bar-fill" id="taskOverallFill" style="width:0%;"></div>
+                    </div>
+                </div>
+
+                <!-- KANBAN 3-COLUMN BOARD -->
+                <div class="kanban-board" id="kanbanBoard">
+                    <div class="kanban-col" data-status="todo" ondragover="onKanbanDragOver(event)" ondragleave="onKanbanDragLeave(event)" ondrop="onKanbanDrop(event, 'todo')">
+                        <div class="kanban-col-head">
+                            <span class="col-dot dot-todo"></span>
+                            <h4>To Do</h4>
+                            <span class="col-count" id="kanbanCountTodo">0</span>
+                        </div>
+                        <div class="kanban-list" id="kanbanTodo"></div>
+                    </div>
+
+                    <div class="kanban-col" data-status="in_progress" ondragover="onKanbanDragOver(event)" ondragleave="onKanbanDragLeave(event)" ondrop="onKanbanDrop(event, 'in_progress')">
+                        <div class="kanban-col-head">
+                            <span class="col-dot dot-progress"></span>
+                            <h4>In Progress</h4>
+                            <span class="col-count" id="kanbanCountProgress">0</span>
+                        </div>
+                        <div class="kanban-list" id="kanbanProgress"></div>
+                    </div>
+
+                    <div class="kanban-col" data-status="completed" ondragover="onKanbanDragOver(event)" ondragleave="onKanbanDragLeave(event)" ondrop="onKanbanDrop(event, 'completed')">
+                        <div class="kanban-col-head">
+                            <span class="col-dot dot-done"></span>
+                            <h4>Completed</h4>
+                            <span class="col-count" id="kanbanCountDone">0</span>
+                        </div>
+                        <div class="kanban-list" id="kanbanDone"></div>
+                    </div>
+                </div>
+
+                <!-- TASK LIST VIEW -->
+                <div class="task-list-view" id="taskListView" style="display:none;"></div>
+            </div>
+
+            <!-- ==================== ANALYTICS WORKSPACE ==================== -->
+            <div id="analyticsWorkspace" style="display:none;">
+                <div class="section-head-row">
+                    <div>
+                        <h2 class="section-title">Workspace Analytics</h2>
+                        <p class="section-sub">Live overview of your notes, tasks, writing volume, and 7-day momentum.</p>
+                    </div>
+                    <button type="button" class="btn-secondary" onclick="loadAnalyticsDashboard()">↻ Refresh</button>
+                </div>
+
+                <div class="analytics-kpi-grid">
+                    <div class="an-kpi-card">
+                        <span class="an-kpi-label">Active Notes</span>
+                        <h3 class="an-kpi-val" id="anActiveNotes">0</h3>
+                        <small id="anNoteSplit" class="an-kpi-sub">0 Rich • 0 Checklists</small>
+                    </div>
+                    <div class="an-kpi-card">
+                        <span class="an-kpi-label">Words Written</span>
+                        <h3 class="an-kpi-val" id="anTotalWords">0</h3>
+                        <small id="anArchiveTrash" class="an-kpi-sub">0 Archived • 0 Trash</small>
+                    </div>
+                    <div class="an-kpi-card">
+                        <span class="an-kpi-label">Knowledge Links</span>
+                        <h3 class="an-kpi-val" id="anTotalLinks">0</h3>
+                        <small id="anFavCount" class="an-kpi-sub">0 Favorites</small>
+                    </div>
+                    <div class="an-kpi-card">
+                        <span class="an-kpi-label">Task Completion</span>
+                        <h3 class="an-kpi-val" id="anCompletionRate">0%</h3>
+                        <small id="anTotalTasksSub" class="an-kpi-sub">0 Total Tasks</small>
+                    </div>
+                </div>
+
+                <div class="analytics-charts-grid">
+                    <div class="an-panel">
+                        <h4>Notes by Category</h4>
+                        <div id="anCategoryBars" class="an-bar-list"></div>
+                    </div>
+
+                    <div class="an-panel">
+                        <h4>Task Status Breakdown</h4>
+                        <div id="anTaskStatusBars" class="an-bar-list"></div>
+                    </div>
+
+                    <div class="an-panel">
+                        <h4>Task Priority Distribution</h4>
+                        <div id="anTaskPriorityBars" class="an-bar-list"></div>
+                    </div>
+
+                    <div class="an-panel">
+                        <h4>Last 7 Days Activity</h4>
+                        <div id="anActivityChart" class="an-activity-chart"></div>
+                        <div class="an-legend">
+                            <span><i class="lg-dot lg-note"></i> Notes</span>
+                            <span><i class="lg-dot lg-task"></i> Tasks</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== SETTINGS & EXPORT WORKSPACE ==================== -->
+            <div id="settingsWorkspace" style="display:none;">
+                <div class="section-head-row">
+                    <div>
+                        <h2 class="section-title">Account &amp; Workspace Settings</h2>
+                        <p class="section-sub">Manage your profile, theme, neon accent, alarm alerts, privacy, and data backups.</p>
+                    </div>
+                </div>
+
+                <div class="settings-grid">
+                    <!-- 1. PROFILE -->
+                    <section class="settings-card">
+                        <h3>👤 Profile Management</h3>
+                        <form id="settingsProfileForm" class="settings-form" onsubmit="saveProfileSettings(event)">
+                            <label>Full Name</label>
+                            <input type="text" id="setProfileName" required minlength="2" placeholder="Your full name">
+
+                            <label>Email Address</label>
+                            <input type="email" id="setProfileEmail" required placeholder="name@example.com">
+                            <small id="setMasterEmailHint" class="settings-hint" style="display:none;">Master Admin email is controlled via your .env file.</small>
+
+                            <button type="submit" class="btn-primary" id="setProfileBtn">Save Profile</button>
+                        </form>
+                    </section>
+
+                    <!-- 2. PASSWORD -->
+                    <section class="settings-card">
+                        <h3>🔒 Change Password</h3>
+                        <p id="setMasterPwdNotice" class="settings-hint" style="display:none; margin-bottom:10px;">
+                            Master Admin password is managed via <code>MASTER_ADMIN_PASSWORD</code> in your <code>.env</code> file.
+                        </p>
+                        <form id="settingsPasswordForm" class="settings-form" onsubmit="savePasswordSettings(event)">
+                            <label>Current Password</label>
+                            <input type="password" id="setCurrentPwd" required placeholder="Enter current password">
+
+                            <label>New Password</label>
+                            <input type="password" id="setNewPwd" required minlength="4" placeholder="Enter new password">
+
+                            <button type="submit" class="btn-primary" id="setPwdBtn">Update Password</button>
+                        </form>
+                    </section>
+
+                    <!-- 3. APPEARANCE, ALERTS, PRIVACY & PREFERENCES -->
+                    <section class="settings-card settings-span-2">
+                        <h3>🎨 Appearance, Alerts &amp; Preferences</h3>
+                        <form id="settingsPrefsForm" class="settings-form" onsubmit="savePreferencesSettings(event)">
+                            <div class="settings-two-col">
+                                <div>
+                                    <label>Theme Mode</label>
+                                    <select id="setThemePref" class="custom-select full-w" onchange="previewThemeChoice(this.value)">
+                                        <option value="dark">Abyssal Night (Dark)</option>
+                                        <option value="light">Aqua Porcelain (Day)</option>
+                                        <option value="system">System Default</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label>Default Note Category</label>
+                                    <select id="setDefaultCat" class="custom-select full-w">
+                                        <option value="Work">Work</option>
+                                        <option value="Dev">Dev</option>
+                                        <option value="Personal">Personal</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <label style="margin-top:6px;">Accent Color</label>
+                            <div class="accent-picker-row">
+                                <button type="button" class="accent-dot" style="background:#0284c7;" onclick="pickAccentColor('#0284c7')" title="Ocean Blue"></button>
+                                <button type="button" class="accent-dot" style="background:#06b6d4;" onclick="pickAccentColor('#06b6d4')" title="Turquoise"></button>
+                                <button type="button" class="accent-dot" style="background:#0d9488;" onclick="pickAccentColor('#0d9488')" title="Teal"></button>
+                                <button type="button" class="accent-dot" style="background:#22d3ee;" onclick="pickAccentColor('#22d3ee')" title="Neon Cyan"></button>
+                                <button type="button" class="accent-dot" style="background:#6366f1;" onclick="pickAccentColor('#6366f1')" title="Indigo"></button>
+                                <label class="studio-picker">
+                                    <input type="color" id="setAccentColor" value="#06b6d4" oninput="pickAccentColor(this.value)">
+                                    <span>Custom</span>
+                                </label>
+                            </div>
+
+                            <div class="settings-toggles">
+                                <label class="toggle-row">
+                                    <div>
+                                        <strong>Reminder Notifications</strong>
+                                        <small>Show browser alerts when note or task reminders are due.</small>
+                                    </div>
+                                    <input type="checkbox" id="setNotifEnabled" checked>
+                                </label>
+
+                                <div class="alert-mode-box">
+                                    <div class="alert-mode-head">
+                                        <div>
+                                            <strong>Alarm &amp; Alert Mode</strong>
+                                            <small>Rings an alarm when reminders or focus timer finish.</small>
+                                        </div>
+                                        <button type="button" class="btn-small secondary" onclick="testAlarmSound()">🔔 Test Alarm</button>
+                                    </div>
+                                    <div class="alert-mode-pills">
+                                        <button type="button" class="alert-pill active" data-alert-mode="sound" onclick="setAlertMode('sound')">🔊 Sound</button>
+                                        <button type="button" class="alert-pill mobile-vibrate-only" data-alert-mode="vibrate" onclick="setAlertMode('vibrate')">📳 Vibrate</button>
+                                        <button type="button" class="alert-pill mobile-vibrate-only" data-alert-mode="both" onclick="setAlertMode('both')">🔊+📳 Both</button>
+                                        <button type="button" class="alert-pill" data-alert-mode="mute" onclick="setAlertMode('mute')">🔇 Mute</button>
+                                    </div>
+                                </div>
+
+                                <label class="toggle-row">
+                                    <div>
+                                        <strong>Privacy Blur Mode</strong>
+                                        <small>Blur note previews on screen until hovered (ideal for public/projector demos).</small>
+                                    </div>
+                                    <input type="checkbox" id="setPrivacyMode" onchange="applyPrivacyMode(this.checked)">
+                                </label>
+                            </div>
+
+                            <button type="submit" class="btn-primary" id="setPrefsBtn" style="width:fit-content;">Save Preferences</button>
+                        </form>
+                    </section>
+
+                    <!-- 4. DATA EXPORT CENTER -->
+                    <section class="settings-card">
+                        <h3>📦 Export Your Data</h3>
+                        <p class="settings-hint" style="margin-bottom:14px;">Download portable backups of your notes, checklists, and tasks anytime.</p>
+                        <div class="export-btn-stack">
+                            <button type="button" class="btn-secondary export-btn" onclick="exportWorkspacePdf()">📄 Export Workspace as PDF</button>
+                            <button type="button" class="btn-secondary export-btn" onclick="exportDataFile('markdown')">📝 Export as Markdown (.md)</button>
+                            <button type="button" class="btn-secondary export-btn" onclick="exportDataFile('json')">🗂️ Export Full Backup (.json)</button>
+                        </div>
+                    </section>
+
+                    <!-- 5. DELETE ACCOUNT -->
+                    <section class="settings-card danger-card">
+                        <h3>🗑️ Delete Account</h3>
+                        <p class="settings-hint" style="margin-bottom:12px;">
+                            Permanently delete your account along with all notes, tasks, and links. This cannot be undone.
+                        </p>
+                        <p id="setMasterDeleteNotice" class="settings-hint" style="display:none; color:#d97706;">
+                            Master Admin account is protected and cannot be deleted from UI.
+                        </p>
+                        <form id="settingsDeleteForm" class="settings-form" onsubmit="requestAccountDeletion(event)">
+                            <label>Confirm Password</label>
+                            <input type="password" id="setDeletePwd" required placeholder="Enter password to confirm">
+                            <button type="submit" class="btn-danger" id="setDeleteBtn">Delete Account Forever</button>
+                        </form>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar" id="appSidebar">
+            <div class="mobile-sidebar-head mobile-only">
+                <h4>Workspace Tools</h4>
+                <button type="button" class="circle-btn" onclick="toggleMobileSidebar()">✕</button>
+            </div>
+
+            <!-- UPCOMING REMINDERS WIDGET -->
+            <div class="widget reminders-widget">
+                <div class="widget-head">
+                    <h4>Upcoming Reminders</h4>
+                    <span class="badge-pill" id="reminderCountBadge">0</span>
+                </div>
+                <div id="upcomingRemindersList" class="reminders-list">
+                    <p class="reminder-empty">No upcoming reminders set.</p>
+                </div>
+            </div>
+
+            <div class="widget">
+                <div class="widget-head">
+                    <h4>Focus Timer</h4>
+                    <span class="badge-pill" id="pinnedCountBadge"><%= safeCounts.pinned %> Pinned</span>
+                </div>
+                <div class="timer-box">
+                    <div class="timer-display" id="timerDisplay">25:00</div>
+                    <div class="timer-controls">
+                        <button type="button" onclick="toggleTimer()" id="timerBtn" class="btn-small">▶ Start</button>
+                        <button type="button" onclick="resetTimer()" class="circle-action" title="Reset Timer">
+                            <svg class="icon-svg-sm" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="timer-edit-row">
+                    <span>Duration (Min):</span>
+                    <input type="number" id="customMinutes" class="timer-input" value="25" min="1" max="180" onchange="setCustomTimer()">
+                    <button type="button" class="btn-small" onclick="setCustomTimer()">Set</button>
+                </div>
+            </div>
+
+            <div class="widget">
+                <div class="widget-head">
+                    <h4>Scratchpad</h4>
+                    <small id="scratchStatus" class="sync-pill">Synced</small>
+                </div>
+                <textarea id="scratchpad" class="scratch-input" placeholder="Quick thoughts auto-save in 0.6s..."><%= scratchContent %></textarea>
+            </div>
+
+            <div class="widget calendar-widget">
+                <div class="calendar-header">
+                    <h3 id="month-year">Month Year</h3>
+                </div>
+                <div class="calendar-grid" id="calendar-grid"></div>
+                <div id="calendarDaySummary" class="calendar-day-summary" style="display:none;"></div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- RICH NOTE EDITOR MODAL (WITH AI ASSISTANT) -->
+    <div class="popup-bg" id="popup" onclick="if(event.target === this) closePopup()">
+        <div class="popup-box" id="editorModalBox">
+            <div class="popup-header">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <h2 id="popupTitle">New Note</h2>
+                    <span id="autosaveStatus" class="autosave-pill">Ready</span>
+                </div>
+                <button class="circle-btn" onclick="closePopup()" type="button" title="Close (Esc)">✕</button>
+            </div>
+
+            <div id="recoveryBanner" class="recovery-banner" style="display:none;">
+                <span>Unsaved draft recovered from last session.</span>
+                <div style="display:flex; gap:6px;">
+                    <button type="button" class="btn-small" onclick="applyRecoveredDraft()">Restore Draft</button>
+                    <button type="button" class="btn-small secondary" onclick="dismissRecoveredDraft()">Discard</button>
+                </div>
+            </div>
+
+            <div id="formError" class="auth-error" style="display:none; margin-bottom:10px;"></div>
+
+            <form id="noteForm" onsubmit="saveNote(event)">
+                <input type="hidden" id="noteType" value="text">
+                <input type="text" id="titleInput" class="editor-title" placeholder="Note Title..." oninput="scheduleAutosave()">
+
+                <div class="editor-tools">
+                    <div class="tool-group">
+                        <select id="catInput" class="custom-select" onchange="scheduleAutosave()">
+                            <option value="Work">Work</option>
+                            <option value="Dev">Dev</option>
+                            <option value="Personal">Personal</option>
+                        </select>
+
+                        <select id="fontInput" class="custom-select" onchange="changeEditorFont(this.value); scheduleAutosave();">
+                            <option value="Plus Jakarta Sans">Plus Jakarta (Default)</option>
+                            <option value="Inter">Inter (Clean UI)</option>
+                            <option value="Poppins">Poppins (Geometric)</option>
+                            <option value="Montserrat">Montserrat (Bold)</option>
+                            <option value="Lora">Lora (Book Serif)</option>
+                            <option value="Merriweather">Merriweather (Classic)</option>
+                            <option value="Playfair Display">Playfair (Luxury)</option>
+                            <option value="Roboto Slab">Roboto Slab (Serif)</option>
+                            <option value="JetBrains Mono">JetBrains Mono (Code)</option>
+                            <option value="Fira Code">Fira Code (Terminal)</option>
+                            <option value="Caveat">Caveat (Handwriting)</option>
+                            <option value="Dancing Script">Dancing Script (Cursive)</option>
+                            <option value="Pacifico">Pacifico (Brush)</option>
+                            <option value="Oswald">Oswald (Impact)</option>
+                            <option value="Georgia">Georgia (Editorial)</option>
+                            <option value="Courier New">Courier New (Typewriter)</option>
+                        </select>
+
+                        <input type="text" id="tagsInput" class="tags-input" placeholder="Tags: react, exam" oninput="scheduleAutosave()">
+
+                        <label class="reminder-picker-wrap" title="Set Note Reminder">
+                            <span>⏰</span>
+                            <input type="datetime-local" id="noteReminderInput" class="reminder-dt-input" onchange="scheduleAutosave()">
+                        </label>
+
+                        <label class="tool-btn">
+                            <svg class="icon-svg-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                            <span>Image</span>
+                            <input type="file" id="imageInput" name="image" accept="image/*" hidden onchange="previewImage(event)">
+                        </label>
+
+                        <button type="button" class="tool-btn" onclick="toggleCanvas()">
+                            <svg class="icon-svg-sm" viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+                            <span>Sketch</span>
+                        </button>
+                    </div>
+
+                    <div class="color-studio">
+                        <label class="studio-picker" title="Card Background Color">
+                            <input type="color" id="customBgColor" value="#ffffff" oninput="pickColor(this.value); scheduleAutosave();">
+                            <span>Card</span>
+                        </label>
+
+                        <label class="studio-picker" title="Font Color">
+                            <input type="color" id="customTextColor" value="#0f172a" oninput="pickTextColor(this.value); scheduleAutosave();">
+                            <span>Text</span>
+                        </label>
+
+                        <button type="button" class="studio-reset" onclick="resetNoteColors(); scheduleAutosave();">Reset</button>
+                    </div>
+                </div>
+
+                <!-- AI ASSISTANT BAR -->
+                <div id="aiAssistantBar" class="ai-bar">
+                    <div class="ai-bar-label">
+                        <span class="ai-spark">✨</span>
+                        <span>AI Assistant</span>
+                    </div>
+                    <div class="ai-bar-actions">
+                        <button type="button" class="ai-btn" onclick="runAiAssist('summarize')">Summarize</button>
+                        <button type="button" class="ai-btn" onclick="runAiAssist('extract_tasks')">Extract Tasks</button>
+                        <button type="button" class="ai-btn" onclick="runAiAssist('suggest_tags')">Auto Tags</button>
+                        <button type="button" class="ai-btn ai-btn-primary" onclick="runAiAssist('polish')">Polish Writing</button>
+                    </div>
+                </div>
+
+                <div id="aiResultPanel" class="ai-result-panel" style="display:none;">
+                    <div class="ai-result-head">
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <strong id="aiResultTitle">AI Insight</strong>
+                            <span id="aiEngineBadge" class="ai-engine-pill">NoteX Smart Engine</span>
+                        </div>
+                        <button type="button" class="studio-reset" onclick="closeAiResult()">✕</button>
+                    </div>
+                    <div id="aiResultBody" class="ai-result-body"></div>
+                    <div id="aiResultFooter" class="ai-result-footer"></div>
+                </div>
+
+                <div id="imgPreviewBox" class="img-preview-box" style="display:none;">
+                    <img id="imgPreview" src="" alt="Preview">
+                    <button type="button" onclick="removeImage()">Remove</button>
+                </div>
+
+                <div id="drawBox" class="draw-box" style="display:none;">
+                    <canvas id="drawCanvas" width="680" height="190"></canvas>
+                    <div class="draw-actions">
+                        <input type="color" id="penColor" value="#06b6d4">
+                        <button type="button" class="btn-small secondary" onclick="clearCanvas()">Clear Sketch</button>
+                    </div>
+                </div>
+
+                <div id="richEditorWrap" class="rich-editor-wrap">
+                    <div class="editor-subbar">
+                        <div class="mode-switch">
+                            <button type="button" class="mode-btn active" id="modeRichBtn" onclick="switchEditorMode('rich')">Visual</button>
+                            <button type="button" class="mode-btn" id="modeMdBtn" onclick="switchEditorMode('markdown')">Markdown</button>
+                        </div>
+
+                        <div class="quick-editor-btns">
+                            <button type="button" class="mini-tool-btn" onclick="editorUndo()" title="Undo (Ctrl+Z)">↶ Undo</button>
+                            <button type="button" class="mini-tool-btn" onclick="editorRedo()" title="Redo (Ctrl+Y)">↷ Redo</button>
+                            <button type="button" class="mini-tool-btn" onclick="insertEditorTable()" title="Insert 3x3 Table">⊞ Table</button>
+                        </div>
+
+                        <span class="editor-metrics" id="editorMetrics">0 words • 0 min read</span>
+                    </div>
+
+                    <div id="quillToolbar">
+                        <select class="ql-header" title="Heading">
+                            <option value="1">H1</option>
+                            <option value="2">H2</option>
+                            <option value="3">H3</option>
+                            <option selected>Normal</option>
+                        </select>
+                        <button class="ql-bold" title="Bold"></button>
+                        <button class="ql-italic" title="Italic"></button>
+                        <button class="ql-underline" title="Underline"></button>
+                        <button class="ql-strike" title="Strike"></button>
+                        <button class="ql-list" value="bullet" title="Bullet List"></button>
+                        <button class="ql-list" value="ordered" title="Numbered List"></button>
+                        <button class="ql-blockquote" title="Quote"></button>
+                        <button class="ql-code-block" title="Code Block"></button>
+                        <button class="ql-clean" title="Clear Formatting"></button>
+                    </div>
+
+                    <div id="quillEditor"></div>
+
+                    <textarea id="markdownInput" class="markdown-area" style="display:none;" placeholder="# Heading&#10;**Bold**, *Italic*, `code`&#10;- Bullet list&#10;| Col 1 | Col 2 |&#10;| --- | --- |&#10;| Data 1 | Data 2 |" oninput="onMarkdownInput()"></textarea>
+                </div>
+
+                <div id="checklistArea" class="editor-content" style="display: none;">
+                    <div id="checklistItemsContainer"></div>
+                    <button type="button" class="add-item-btn" onclick="addChecklistItem()">+ Add Task</button>
+                </div>
+
+                <div class="popup-btns">
+                    <button type="submit" class="btn-primary" id="saveBtn" style="width: 100%; justify-content: center;">Save Note (Ctrl + S)</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- TASK MODAL -->
+    <div class="confirm-bg" id="taskModal" onclick="if(event.target === this) closeTaskModal()">
+        <div class="confirm-box task-modal-box">
+            <div class="popup-header" style="margin-bottom:14px;">
+                <h3 id="taskModalTitle" style="margin:0;">New Task</h3>
+                <button type="button" class="circle-btn" onclick="closeTaskModal()">✕</button>
+            </div>
+
+            <form id="taskForm" class="task-form" onsubmit="saveTask(event)">
+                <label>Task Title</label>
+                <input type="text" id="taskTitleInput" required placeholder="e.g. Finish React hooks revision">
+
+                <div class="task-form-grid">
+                    <div>
+                        <label>Status</label>
+                        <select id="taskStatusInput" class="custom-select full-w">
+                            <option value="todo">To Do</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Priority</label>
+                        <select id="taskPriorityInput" class="custom-select full-w">
+                            <option value="low">Low</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="high">High</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="task-form-grid">
+                    <div>
+                        <label>Due Date</label>
+                        <input type="datetime-local" id="taskDueInput">
+                    </div>
+                    <div>
+                        <label>Reminder Alert</label>
+                        <input type="datetime-local" id="taskReminderInput">
+                    </div>
+                </div>
+
+                <label>Link to Note (Optional)</label>
+                <select id="taskNoteLinkInput" class="custom-select full-w">
+                    <option value="">-- No linked note --</option>
+                    <% activeNotesForLink.forEach(n => { %>
+                        <option value="<%= n.id %>"><%= n.title %></option>
+                    <% }) %>
+                </select>
+
+                <div class="confirm-actions" style="margin-top:16px;">
+                    <button type="button" class="btn-secondary" onclick="closeTaskModal()">Cancel</button>
+                    <button type="submit" class="btn-primary" id="taskSaveBtn">Save Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- NOTE READER POPUP (WITH CONNECTED NOTES, BACKLINKS, AI SUMMARY & PDF EXPORT) -->
+    <div class="view-popup-bg" id="viewPopup" onclick="if(event.target === this) closeNoteView()">
+        <div class="view-popup-box" id="viewModalBox">
+            <div class="view-popup-head">
+                <div>
+                    <span class="tag" id="viewCat">Work</span>
+                    <span class="time" id="viewDate" style="margin-left: 8px;"></span>
+                    <span class="time" id="viewReadTime" style="margin-left: 8px;"></span>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <button type="button" class="btn-small ai-reader-btn" onclick="runReaderAiSummary()">✨ AI Summary</button>
+                    <button type="button" class="btn-small secondary" onclick="exportActiveNotePdf()" title="Export Note to PDF">📄 PDF</button>
+                    <button type="button" class="btn-small" id="viewEditBtn" onclick="editFromView()">Edit Note</button>
+                    <button type="button" class="circle-btn" onclick="closeNoteView()" title="Close (Esc)">✕</button>
+                </div>
+            </div>
+
+            <h2 id="viewTitle" class="view-title"></h2>
+            <div id="viewTags" class="card-tags" style="margin-bottom:14px;"></div>
+
+            <div id="viewAiBox" class="ai-result-panel" style="display:none; margin-bottom:16px;">
+                <div class="ai-result-head">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <strong>✨ Quick Summary</strong>
+                        <span id="viewAiEngine" class="ai-engine-pill">NoteX Smart Engine</span>
+                    </div>
+                    <button type="button" class="studio-reset" onclick="document.getElementById('viewAiBox').style.display='none'">✕</button>
+                </div>
+                <div id="viewAiBody" class="ai-result-body"></div>
+            </div>
+
+            <div id="viewMedia" class="view-media"></div>
+            <div id="viewBody" class="view-body rich-render"></div>
+
+            <!-- CONNECTED NOTES & BACKLINKS PANEL -->
+            <div class="connections-panel" id="noteConnectionsPanel">
+                <div class="connections-head">
+                    <h4>🔗 Knowledge Connections</h4>
+                    <div class="connect-controls">
+                        <select id="linkTargetSelect" class="custom-select link-select">
+                            <option value="">Connect to another note...</option>
+                        </select>
+                        <button type="button" class="btn-small" onclick="connectCurrentNote()">+ Link</button>
+                    </div>
+                </div>
+
+                <div class="connections-grid">
+                    <div class="conn-group">
+                        <span class="conn-label">Linked Notes (<span id="outLinkCount">0</span>)</span>
+                        <div id="outgoingLinksList" class="conn-chips"></div>
+                    </div>
+                    <div class="conn-group">
+                        <span class="conn-label">Backlinks (<span id="backLinkCount">0</span>)</span>
+                        <div id="backlinksList" class="conn-chips"></div>
+                    </div>
+                </div>
+
+                <div class="conn-group" style="margin-top:12px;">
+                    <span class="conn-label">✨ Related Notes (Auto-Suggested)</span>
+                    <div id="relatedNotesList" class="conn-chips"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FULL-SCREEN IMAGE LIGHTBOX -->
+    <div class="lightbox-bg" id="imageLightbox" onclick="if(event.target === this) closeImageLightbox()">
+        <button type="button" class="lightbox-close" onclick="closeImageLightbox()" title="Close (Esc)">✕</button>
+        <img id="lightboxImg" src="" alt="Full Preview">
+    </div>
+
+    <!-- CUSTOM CONFIRMATION DIALOG -->
+    <div class="confirm-bg" id="confirmDialog" onclick="if(event.target === this) closeConfirm()">
+        <div class="confirm-box">
+            <h3 id="confirmTitle">Confirm Action</h3>
+            <p id="confirmMessage">Are you sure you want to continue?</p>
+            <div class="confirm-actions">
+                <button type="button" class="btn-secondary" onclick="closeConfirm()">Cancel</button>
+                <button type="button" class="btn-danger" id="confirmOkBtn">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- KEYBOARD SHORTCUTS MODAL -->
+    <div class="confirm-bg" id="shortcutsModal" onclick="if(event.target === this) closeShortcutsModal()">
+        <div class="confirm-box">
+            <h3>Keyboard Shortcuts</h3>
+            <div class="shortcut-list">
+                <div class="shortcut-row"><span>Instant Search</span><kbd>Ctrl + K</kbd></div>
+                <div class="shortcut-row"><span>New Rich Note</span><kbd>N</kbd></div>
+                <div class="shortcut-row"><span>New Kanban Task</span><kbd>T</kbd></div>
+                <div class="shortcut-row"><span>Save Active Note</span><kbd>Ctrl + S</kbd></div>
+                <div class="shortcut-row"><span>Close Any Modal</span><kbd>Esc</kbd></div>
+            </div>
+            <div class="confirm-actions" style="margin-top:18px;">
+                <button type="button" class="btn-primary" onclick="closeShortcutsModal()">Got it</button>
+            </div>
+        </div>
+    </div>
+
+    <script id="initialTasksData" type="application/json"><%- JSON.stringify(safeTasks).replace(/</g, '\\u003c') %></script>
+    <script id="initialLinksData" type="application/json"><%- JSON.stringify(safeLinks).replace(/</g, '\\u003c') %></script>
+<% } %>
+
+<!-- ACTIVE REMINDER ALARM POPUP -->
+<div id="alarmPopup" class="alarm-popup" style="display:none;">
+    <div class="alarm-popup-icon">⏰</div>
+    <div class="alarm-popup-info">
+        <strong id="alarmPopupTitle">Reminder Due!</strong>
+        <small id="alarmPopupSub">NoteX Alarm</small>
+    </div>
+    <div class="alarm-popup-actions">
+        <button type="button" class="btn-small secondary" onclick="snoozeActiveAlarm()">Snooze 5m</button>
+        <button type="button" class="btn-danger alarm-stop-btn" onclick="stopActiveAlarm()">Stop Alarm</button>
+    </div>
+</div>
+
+<div id="toastContainer" class="toast-container"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+<script src="/java/script.js"></script>
+</body>
+</html>

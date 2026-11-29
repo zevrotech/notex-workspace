@@ -1,0 +1,399 @@
+const express = require('express');
+const { pool, MASTER_ADMIN, hashPassword } = require('../config/db');
+const { requireAuth, clearSessionCookie } = require('../middleware/auth');
+
+const router = express.Router();
+router.use(requireAuth);
+
+let privacyColReady = false;
+async function ensurePrivacyColumn() {
+    if (privacyColReady) return;
+    try {
+        await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS privacy_mode BOOLEAN DEFAULT false');
+        privacyColReady = true;
+    } catch {
+        // Ignore if concurrent migration runs
+    }
+}
+
+function stripHtmlToPlain(html) {
+    return String(html || '')
+        .replace(/<\/(p|div|li|h[1-6]|br|tr)>/gi, '\n')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/[ \t]+/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}
+
+function countWords(text) {
+    const clean = stripHtmlToPlain(text);
+    return clean ? clean.split(/\s+/).filter(Boolean).length : 0;
+}
+
+// ==================== 1. ANALYTICS DASHBOARD API ====================
+router.get('/analytics', async (req, res) => {
+    try {
+        const user = req.user;
+        const isAdmin = user.role === 'admin';
+
+        const [notesRes, tasksRes, linksRes] = await Promise.all([
+            pool.query(
+                isAdmin ? 'SELECT * FROM notes' : 'SELECT * FROM notes WHERE user_id = $1',
+                isAdmin ? [] : [user.id]
+            ),
+            pool.query(
+                isAdmin ? 'SELECT * FROM tasks' : 'SELECT * FROM tasks WHERE user_id = $1',
+                isAdmin ? [] : [user.id]
+            ),
+            pool.query(
+                isAdmin ? 'SELECT id FROM note_links' : 'SELECT id FROM note_links WHERE user_id = $1',
+                isAdmin ? [] : [user.id]
+            ),
+        ]);
+
+        const notes = notesRes.rows;
+        const tasks = tasksRes.rows;
+
+        const categories = { Work: 0, Dev: 0, Personal: 0 };
+        let activeNotes = 0;
+        let archivedNotes = 0;
+        let trashedNotes = 0;
+        let favoriteNotes = 0;
+        let richNotes = 0;
+        let checklistNotes = 0;
+        let totalWords = 0;
+
+        notes.forEach((n) => {
+            if (n.is_trashed) {
+                trashedNotes++;
+                return;
+            }
+            if (n.is_archived) {
+                archivedNotes++;
+                return;
+            }
+            activeNotes++;
+            if (n.is_favorite) favoriteNotes++;
+            if (n.note_type === 'checklist') checklistNotes++;
+            else richNotes++;
+
+            const cat = n.category || 'Work';
+            categories[cat] = (categories[cat] || 0) + 1;
+            totalWords += countWords(n.content);
+        });
+
+        const taskStatus = { todo: 0, in_progress: 0, completed: 0 };
+        const taskPriority = { high: 0, medium: 0, low: 0 };
+
+        tasks.forEach((t) => {
+            if (taskStatus[t.status] !== undefined) taskStatus[t.status]++;
+            if (taskPriority[t.priority] !== undefined) taskPriority[t.priority]++;
+        });
+
+        const completionRate =
+            tasks.length > 0 ? Math.round((taskStatus.completed / tasks.length) * 100) : 0;
+
+        // Last 7 days activity trend
+        const days = [];
+        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const now = new Date();
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date(now);
+            d.setDate(now.getDate() - i);
+            const key = d.toISOString().slice(0, 10);
+            days.push({ key, label: dayNames[d.getDay()], notes: 0, tasks: 0 });
+        }
+        const dayMap = Object.fromEntries(days.map((d) => [d.key, d]));
+
+        notes.forEach((n) => {
+            if (!n.created_at) return;
+            const k = new Date(n.created_at).toISOString().slice(0, 10);
+            if (dayMap[k]) dayMap[k].notes++;
+        });
+
+        tasks.forEach((t) => {
+            if (!t.created_at) return;
+            const k = new Date(t.created_at).toISOString().slice(0, 10);
+            if (dayMap[k]) dayMap[k].tasks++;
+        });
+
+        res.json({
+            summary: {
+                activeNotes,
+                archivedNotes,
+                trashedNotes,
+                favoriteNotes,
+                richNotes,
+                checklistNotes,
+                totalWords,
+                totalLinks: linksRes.rows.length,
+                totalTasks: tasks.length,
+                completionRate,
+            },
+            categories,
+            taskStatus,
+            taskPriority,
+            activity7d: days,
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ==================== 2. SETTINGS FETCH & PROFILE ====================
+router.get('/settings', async (req, res) => {
+    try {
+        await ensurePrivacyColumn();
+        const result = await pool.query(
+            `SELECT id, name, email, role, theme_pref, accent_color, default_category,
+                    notifications_enabled, COALESCE(privacy_mode, false) AS privacy_mode, created_at
+             FROM users WHERE id = $1`,
+            [req.user.id]
+        );
+        const u = result.rows[0];
+        if (!u) return res.status(404).json({ error: 'User not found.' });
+
+        res.json({
+            ...u,
+            isMasterAdmin: u.email.trim().toLowerCase() === MASTER_ADMIN.email,
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+router.patch('/settings/profile', async (req, res) => {
+    try {
+        const user = req.user;
+        const cleanName = String(req.body.name || '').trim();
+        const cleanEmail = String(req.body.email || '').trim().toLowerCase();
+
+        if (!cleanName || cleanName.length < 2) {
+            return res.status(400).json({ error: 'Name must be at least 2 characters.' });
+        }
+        if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+            return res.status(400).json({ error: 'Enter a valid email address.' });
+        }
+
+        const isMaster = user.email.trim().toLowerCase() === MASTER_ADMIN.email;
+        if (isMaster && cleanEmail !== MASTER_ADMIN.email) {
+            return res.status(400).json({
+                error: 'Master Admin email is locked in .env. Update MASTER_ADMIN_EMAIL in .env to change it.',
+            });
+        }
+
+        if (cleanEmail !== user.email.trim().toLowerCase()) {
+            const dup = await pool.query(
+                'SELECT id FROM users WHERE LOWER(email) = $1 AND id != $2',
+                [cleanEmail, user.id]
+            );
+            if (dup.rows.length > 0) {
+                return res.status(400).json({ error: 'This email is already in use by another account.' });
+            }
+        }
+
+        const updated = await pool.query(
+            'UPDATE users SET name = $1, email = $2 WHERE id = $3 RETURNING id, name, email',
+            [cleanName, cleanEmail, user.id]
+        );
+        await pool.query('UPDATE notes SET author_name = $1 WHERE user_id = $2', [cleanName, user.id]);
+
+        res.json({ success: true, user: updated.rows[0] });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ==================== 3. CHANGE PASSWORD ====================
+router.patch('/settings/password', async (req, res) => {
+    try {
+        const user = req.user;
+        const currentPassword = String(req.body.currentPassword || '').trim();
+        const newPassword = String(req.body.newPassword || '').trim();
+
+        if (user.email.trim().toLowerCase() === MASTER_ADMIN.email) {
+            return res.status(400).json({
+                error: 'Master Admin password is managed via MASTER_ADMIN_PASSWORD in your .env file.',
+            });
+        }
+        if (!currentPassword || !newPassword) {
+            return res.status(400).json({ error: 'Both current and new passwords are required.' });
+        }
+        if (newPassword.length < 4) {
+            return res.status(400).json({ error: 'New password must be at least 4 characters.' });
+        }
+
+        const check = await pool.query('SELECT password FROM users WHERE id = $1', [user.id]);
+        if (check.rows.length === 0 || check.rows[0].password !== hashPassword(currentPassword)) {
+            return res.status(400).json({ error: 'Current password is incorrect.' });
+        }
+
+        await pool.query('UPDATE users SET password = $1 WHERE id = $2', [
+            hashPassword(newPassword),
+            user.id,
+        ]);
+
+        res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ==================== 4. PREFERENCES (THEME, ACCENT, PRIVACY, NOTIFS) ====================
+router.patch('/settings/preferences', async (req, res) => {
+    try {
+        await ensurePrivacyColumn();
+        const user = req.user;
+
+        const validThemes = new Set(['dark', 'light', 'system']);
+        const validCats = new Set(['Work', 'Dev', 'Personal']);
+
+        const themePref = validThemes.has(req.body.theme_pref) ? req.body.theme_pref : 'dark';
+        const accentColor = /^#[0-9a-fA-F]{6}$/.test(req.body.accent_color || '')
+            ? req.body.accent_color
+            : '#00d4ff';
+        const defaultCategory = validCats.has(req.body.default_category)
+            ? req.body.default_category
+            : 'Work';
+        const notificationsEnabled = Boolean(req.body.notifications_enabled);
+        const privacyMode = Boolean(req.body.privacy_mode);
+
+        const updated = await pool.query(
+            `UPDATE users
+             SET theme_pref = $1, accent_color = $2, default_category = $3,
+                 notifications_enabled = $4, privacy_mode = $5
+             WHERE id = $6
+             RETURNING theme_pref, accent_color, default_category, notifications_enabled, privacy_mode`,
+            [themePref, accentColor, defaultCategory, notificationsEnabled, privacyMode, user.id]
+        );
+
+        res.json({ success: true, preferences: updated.rows[0] });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ==================== 5. DATA EXPORT (JSON & MARKDOWN) ====================
+router.get('/export/json', async (req, res) => {
+    try {
+        const user = req.user;
+        const [notesRes, tasksRes, linksRes] = await Promise.all([
+            pool.query('SELECT * FROM notes WHERE user_id = $1 ORDER BY created_at DESC', [user.id]),
+            pool.query('SELECT * FROM tasks WHERE user_id = $1 ORDER BY created_at DESC', [user.id]),
+            pool.query('SELECT source_note_id, target_note_id, created_at FROM note_links WHERE user_id = $1', [user.id]),
+        ]);
+
+        const payload = {
+            exported_at: new Date().toISOString(),
+            app: 'NoteX Workspace',
+            account: { name: user.name, email: user.email, role: user.role },
+            notes: notesRes.rows,
+            tasks: tasksRes.rows,
+            note_links: linksRes.rows,
+        };
+
+        const dateTag = new Date().toISOString().slice(0, 10);
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="notex-backup-${dateTag}.json"`);
+        res.send(JSON.stringify(payload, null, 2));
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+router.get('/export/markdown', async (req, res) => {
+    try {
+        const user = req.user;
+        const [notesRes, tasksRes] = await Promise.all([
+            pool.query(
+                'SELECT * FROM notes WHERE user_id = $1 AND COALESCE(is_trashed, false) = false ORDER BY pinned DESC, updated_at DESC',
+                [user.id]
+            ),
+            pool.query('SELECT * FROM tasks WHERE user_id = $1 ORDER BY created_at DESC', [user.id]),
+        ]);
+
+        const lines = [
+            `# NoteX Workspace Export`,
+            `> Account: ${user.name} (${user.email}) | Exported: ${new Date().toLocaleString()}`,
+            '',
+            '---',
+            '',
+            `## Notes (${notesRes.rows.length})`,
+            '',
+        ];
+
+        notesRes.rows.forEach((n) => {
+            const tags = Array.isArray(n.tags) && n.tags.length ? n.tags.map((t) => `#${t}`).join(' ') : '';
+            lines.push(`### ${n.title}`);
+            lines.push(`- **Category:** ${n.category}${n.is_archived ? ' (Archived)' : ''}${n.is_favorite ? ' ★' : ''}`);
+            if (tags) lines.push(`- **Tags:** ${tags}`);
+            if (n.reminder_at) lines.push(`- **Reminder:** ${new Date(n.reminder_at).toLocaleString()}`);
+            lines.push('');
+
+            if (n.note_type === 'checklist' && Array.isArray(n.checklist)) {
+                n.checklist.forEach((item) => {
+                    lines.push(`- [${item.done ? 'x' : ' '}] ${item.text}`);
+                });
+            } else {
+                lines.push(stripHtmlToPlain(n.content) || '_Empty note_');
+            }
+            lines.push('', '---', '');
+        });
+
+        lines.push(`## Tasks (${tasksRes.rows.length})`, '');
+        tasksRes.rows.forEach((t) => {
+            const box = t.status === 'completed' ? 'x' : ' ';
+            const due = t.due_date ? ` | Due: ${new Date(t.due_date).toLocaleDateString()}` : '';
+            lines.push(`- [${box}] **${t.title}** (${t.priority.toUpperCase()} • ${t.status}${due})`);
+        });
+
+        const dateTag = new Date().toISOString().slice(0, 10);
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="notex-export-${dateTag}.md"`);
+        res.send(lines.join('\n'));
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ==================== 6. PERMANENT ACCOUNT DELETION (ATOMIC TRANSACTION) ====================
+router.delete('/settings/account', async (req, res) => {
+    const client = await pool.connect();
+    try {
+        const user = req.user;
+        const password = String(req.body.password || '').trim();
+
+        if (user.email.trim().toLowerCase() === MASTER_ADMIN.email) {
+            return res.status(400).json({ error: 'Master Admin account cannot be deleted from UI.' });
+        }
+        if (!password) {
+            return res.status(400).json({ error: 'Enter your password to confirm account deletion.' });
+        }
+
+        const verify = await client.query('SELECT password FROM users WHERE id = $1', [user.id]);
+        if (verify.rows.length === 0 || verify.rows[0].password !== hashPassword(password)) {
+            return res.status(400).json({ error: 'Incorrect password. Account was not deleted.' });
+        }
+
+        await client.query('BEGIN');
+        await client.query('DELETE FROM note_links WHERE user_id = $1', [user.id]);
+        await client.query('DELETE FROM tasks WHERE user_id = $1', [user.id]);
+        await client.query('DELETE FROM notes WHERE user_id = $1', [user.id]);
+        await client.query('DELETE FROM users WHERE id = $1', [user.id]);
+        await client.query('COMMIT');
+
+        clearSessionCookie(res);
+        res.json({ success: true });
+    } catch (err) {
+        await client.query('ROLLBACK');
+        res.status(500).json({ error: err.message });
+    } finally {
+        client.release();
+    }
+});
+
+module.exports = router;
