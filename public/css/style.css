@@ -1591,3 +1591,147 @@ body.is-desktop .mobile-vibrate-only { display: none !important; }
     0%, 100% { box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32), 0 0 0 0 rgba(6, 182, 212, 0.45); }
     50% { box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32), 0 0 0 10px rgba(6, 182, 212, 0); }
 }
+/* =====================================================================
+   PHASE 7: MOBILE UI POLISH, CLEAN LOGOUT & RESPONSIVE FIXES
+   ===================================================================== */
+
+.mobile-account-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--card-soft);
+    border: 1px solid var(--border);
+    padding: 12px;
+    border-radius: 16px;
+}
+
+.mobile-acc-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.mobile-acc-name {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 125px;
+}
+
+.mobile-logout-btn {
+    padding: 7px 14px;
+    font-size: 12px;
+    text-decoration: none;
+    flex-shrink: 0;
+}
+
+@media (max-width: 1024px) {
+    .mobile-account-bar.mobile-only {
+        display: flex !important;
+    }
+}
+
+@media (max-width: 720px) {
+    body {
+        padding: 0 10px 22px;
+    }
+
+    .top-bar {
+        padding: 10px 12px;
+        gap: 10px;
+        border-radius: 0 0 16px 16px;
+    }
+
+    .brand-title {
+        font-size: 19px;
+    }
+
+    .brand-mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+    }
+
+    .top-buttons {
+        gap: 6px;
+        flex-wrap: nowrap;
+    }
+
+    .top-buttons .user-chip {
+        display: none;
+    }
+
+    .top-buttons .btn-primary {
+        padding: 8px 12px;
+        font-size: 12.5px;
+    }
+
+    .top-buttons .circle-btn {
+        width: 34px;
+        height: 34px;
+    }
+
+    .workspace-switcher {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        width: 100%;
+        border-radius: 16px;
+        scrollbar-width: none;
+    }
+    .workspace-switcher::-webkit-scrollbar { display: none; }
+
+    .ws-tab {
+        padding: 8px 13px;
+        font-size: 12.5px;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        width: 100%;
+        padding-bottom: 4px;
+        scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+
+    .tab {
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 7px 13px;
+        font-size: 12.5px;
+    }
+
+    .filter-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .notes-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .popup-box {
+        height: 94dvh;
+        padding: 16px;
+        border-radius: 22px 22px 0 0;
+    }
+
+    .editor-title {
+        font-size: 20px;
+    }
+
+    .view-popup-box {
+        padding: 18px;
+        max-height: 90dvh;
+    }
+}

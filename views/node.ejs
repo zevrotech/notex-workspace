@@ -123,7 +123,7 @@
                             </button>
                             <button type="button" onclick="openTaskModal()">
                                 <svg class="icon-svg-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
-                                New Task (Kanban)
+                                New Task
                             </button>
                         </div>
                     </div>
@@ -155,7 +155,7 @@
                 </button>
                 <button type="button" class="ws-tab" id="wsTasksBtn" onclick="switchWorkspace('tasks')">
                     <svg class="icon-svg-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
-                    <span>Tasks &amp; Kanban</span>
+                    <span>Tasks</span>
                     <span class="ws-pill" id="wsTasksCount"><%= safeTasks.length %></span>
                 </button>
                 <button type="button" class="ws-tab" id="wsAnalyticsBtn" onclick="switchWorkspace('analytics')">
@@ -419,12 +419,12 @@
                 </div>
             </div>
 
-            <!-- ==================== TASKS & KANBAN WORKSPACE ==================== -->
+            <!-- ==================== TASKS WORKSPACE ==================== -->
             <div id="tasksWorkspace" style="display:none;">
                 <section class="task-toolbar">
                     <div class="task-toolbar-left">
                         <div class="mode-switch">
-                            <button type="button" class="mode-btn active" id="taskViewKanbanBtn" onclick="setTaskViewMode('kanban')">Kanban Board</button>
+                            <button type="button" class="mode-btn active" id="taskViewKanbanBtn" onclick="setTaskViewMode('kanban')">Task Board</button>
                             <button type="button" class="mode-btn" id="taskViewListBtn" onclick="setTaskViewMode('list')">List View</button>
                         </div>
 
@@ -457,7 +457,7 @@
                     </div>
                 </div>
 
-                <!-- KANBAN 3-COLUMN BOARD -->
+                <!-- 3-COLUMN TASK BOARD -->
                 <div class="kanban-board" id="kanbanBoard">
                     <div class="kanban-col" data-status="todo" ondragover="onKanbanDragOver(event)" ondragleave="onKanbanDragLeave(event)" ondrop="onKanbanDrop(event, 'todo')">
                         <div class="kanban-col-head">
@@ -556,8 +556,9 @@
                 <div class="section-head-row">
                     <div>
                         <h2 class="section-title">Account &amp; Workspace Settings</h2>
-                        <p class="section-sub">Manage your profile, theme, neon accent, alarm alerts, privacy, and data backups.</p>
+                        <p class="section-sub">Manage your profile, theme, accent color, alarm alerts, privacy, and data backups.</p>
                     </div>
+                    <a href="/auth/logout" class="btn-danger" style="text-decoration:none;">⏻ Logout</a>
                 </div>
 
                 <div class="settings-grid">
@@ -702,6 +703,17 @@
             <div class="mobile-sidebar-head mobile-only">
                 <h4>Workspace Tools</h4>
                 <button type="button" class="circle-btn" onclick="toggleMobileSidebar()">✕</button>
+            </div>
+
+            <div class="mobile-account-bar mobile-only">
+                <div class="mobile-acc-info">
+                    <span class="user-avatar"><%= user.name.charAt(0).toUpperCase() %></span>
+                    <div>
+                        <strong class="mobile-acc-name"><%= user.name %></strong>
+                        <span class="role-badge <%= user.role %>"><%= user.role.toUpperCase() %></span>
+                    </div>
+                </div>
+                <a href="/auth/logout" class="btn-danger mobile-logout-btn">Logout</a>
             </div>
 
             <!-- UPCOMING REMINDERS WIDGET -->
@@ -1078,7 +1090,7 @@
             <div class="shortcut-list">
                 <div class="shortcut-row"><span>Instant Search</span><kbd>Ctrl + K</kbd></div>
                 <div class="shortcut-row"><span>New Rich Note</span><kbd>N</kbd></div>
-                <div class="shortcut-row"><span>New Kanban Task</span><kbd>T</kbd></div>
+                <div class="shortcut-row"><span>New Task</span><kbd>T</kbd></div>
                 <div class="shortcut-row"><span>Save Active Note</span><kbd>Ctrl + S</kbd></div>
                 <div class="shortcut-row"><span>Close Any Modal</span><kbd>Esc</kbd></div>
             </div>

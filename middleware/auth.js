@@ -50,7 +50,12 @@ function setSessionCookie(res, userId) {
 }
 
 function clearSessionCookie(res) {
-    res.setHeader('Set-Cookie', 'uid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
+    const secureFlag = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader(
+        'Set-Cookie',
+        `uid=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax${secureFlag}`
+    );
 }
 
 async function getCurrentUser(req) {
