@@ -1735,3 +1735,78 @@ body.is-desktop .mobile-vibrate-only { display: none !important; }
         max-height: 90dvh;
     }
 }
+/* =====================================================================
+   PHASE 8: MOBILE DROPDOWN, COMPACT STATS & CLEAN 4-TAB BAR
+   ===================================================================== */
+
+@media (max-width: 720px) {
+    .top-bar {
+        overflow: visible;
+    }
+
+    /* Fix + Create dropdown going off left edge on mobile */
+    .dropdown-menu {
+        left: 0 !important;
+        right: auto !important;
+        top: 42px;
+        width: 210px;
+        max-width: calc(100vw - 24px);
+    }
+
+    /* Fit all 4 tabs cleanly inside phone width */
+    .workspace-switcher {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        padding: 4px;
+        overflow: visible;
+    }
+
+    .ws-tab {
+        flex-direction: column;
+        justify-content: center;
+        gap: 3px;
+        padding: 7px 4px;
+        font-size: 11px;
+        border-radius: 12px;
+        position: relative;
+    }
+
+    .ws-tab .ws-pill {
+        position: absolute;
+        top: 3px;
+        right: 4px;
+        font-size: 9px;
+        padding: 1px 5px;
+    }
+
+    /* Compact 3-column stats strip instead of tall stacked boxes */
+    .stats-bar {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 14px;
+    }
+
+    .stat-card {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 10px 11px;
+        gap: 6px;
+        border-radius: 16px;
+    }
+
+    .stat-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+    }
+
+    .stat-label {
+        font-size: 9.5px;
+        letter-spacing: 0.2px;
+    }
+
+    .stat-value {
+        font-size: 20px;
+    }
+}

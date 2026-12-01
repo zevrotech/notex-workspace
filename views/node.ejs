@@ -8,7 +8,7 @@
     <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
     <link rel="stylesheet" href="/css/style.css">
 </head>
-<body class="dark">
+<body class="dark" data-user-id="<%= user ? user.id : '' %>" data-user-role="<%= user ? user.role : '' %>"></body>
 <%
     const safeNotes = typeof notes !== 'undefined' && Array.isArray(notes) ? notes : [];
     const safeTasks = typeof tasks !== 'undefined' && Array.isArray(tasks) ? tasks : [];
@@ -290,7 +290,7 @@
                     %>
                         <div class="card"
                              onclick="openNoteView(this, event)"
-                             data-id="<%= note.id %>"
+                             data-owner="<%= note.user_id %>"
                              data-cat="<%= note.category %>"
                              data-pin="<%= Boolean(note.pinned) %>"
                              data-fav="<%= Boolean(note.is_favorite) %>"
@@ -579,7 +579,7 @@
 
                     <!-- 2. PASSWORD -->
                     <section class="settings-card">
-                        <h3>🔒 Change Password</h3>
+                        <h3> Change Password</h3>
                         <p id="setMasterPwdNotice" class="settings-hint" style="display:none; margin-bottom:10px;">
                             Master Admin password is managed via <code>MASTER_ADMIN_PASSWORD</code> in your <code>.env</code> file.
                         </p>
@@ -596,7 +596,7 @@
 
                     <!-- 3. APPEARANCE, ALERTS, PRIVACY & PREFERENCES -->
                     <section class="settings-card settings-span-2">
-                        <h3>🎨 Appearance, Alerts &amp; Preferences</h3>
+                        <h3> Appearance, Alerts &amp; Preferences</h3>
                         <form id="settingsPrefsForm" class="settings-form" onsubmit="savePreferencesSettings(event)">
                             <div class="settings-two-col">
                                 <div>
@@ -670,7 +670,7 @@
 
                     <!-- 4. DATA EXPORT CENTER -->
                     <section class="settings-card">
-                        <h3>📦 Export Your Data</h3>
+                        <h3> Export Your Data</h3>
                         <p class="settings-hint" style="margin-bottom:14px;">Download portable backups of your notes, checklists, and tasks anytime.</p>
                         <div class="export-btn-stack">
                             <button type="button" class="btn-secondary export-btn" onclick="exportWorkspacePdf()">📄 Export Workspace as PDF</button>
@@ -1010,7 +1010,7 @@
                     <span class="time" id="viewReadTime" style="margin-left: 8px;"></span>
                 </div>
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                    <button type="button" class="btn-small ai-reader-btn" onclick="runReaderAiSummary()">✨ AI Summary</button>
+                    <button type="button" class="btn-small ai-reader-btn" onclick="runReaderAiSummary()"> AI Summary</button>
                     <button type="button" class="btn-small secondary" onclick="exportActiveNotePdf()" title="Export Note to PDF">📄 PDF</button>
                     <button type="button" class="btn-small" id="viewEditBtn" onclick="editFromView()">Edit Note</button>
                     <button type="button" class="circle-btn" onclick="closeNoteView()" title="Close (Esc)">✕</button>
