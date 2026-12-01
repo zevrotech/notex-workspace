@@ -8,7 +8,7 @@
     <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
     <link rel="stylesheet" href="/css/style.css">
 </head>
-<body class="dark" data-user-id="<%= user ? user.id : '' %>" data-user-role="<%= user ? user.role : '' %>"></body>
+<body class="dark" data-user-id="<%= user ? user.id : '' %>" data-user-role="<%= user ? user.role : '' %>">
 <%
     const safeNotes = typeof notes !== 'undefined' && Array.isArray(notes) ? notes : [];
     const safeTasks = typeof tasks !== 'undefined' && Array.isArray(tasks) ? tasks : [];
@@ -19,13 +19,20 @@
 %>
 
 <% if (!user) { %>
-    <div class="auth-wrapper">
-        <div class="auth-glow"></div>
-        <div class="auth-card">
-            <div class="auth-logo">
+<% const safeGoogleClientId = typeof googleClientId !== 'undefined' ? googleClientId : ''; %>
+    <div class="auth-wrapper glassy-v4-bg" id="authWrapper" data-google-client-id="<%= safeGoogleClientId %>">
+        <!-- Glossy Sweeping Blue Ribbons Backdrop -->
+        <div class="glassy-ribbon ribbon-1"></div>
+        <div class="glassy-ribbon ribbon-2"></div>
+        <div class="glassy-ribbon ribbon-3"></div>
+        <div class="glassy-grid-overlay"></div>
+
+        <div class="auth-card glassy-v4-card" id="glassyAuthCard">
+            <!-- Top Floating Glass Icon Badge -->
+            <div class="glassy-top-bar">
                 <div class="brand-lockup">
                     <div class="brand-mark">
-                        <svg viewBox="0 0 100 100" width="22" height="22" fill="none">
+                        <svg viewBox="0 0 100 100" width="20" height="20" fill="none">
                             <path d="M26 74V32C26 26.5 32.5 23.5 36.5 27.5L63.5 54.5C67.5 58.5 74 55.5 74 50V44" stroke="white" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
                             <path d="M74 44V68C74 73.5 67.5 76.5 63.5 72.5L46 55" stroke="rgba(255,255,255,0.75)" stroke-width="14" stroke-linecap="round"/>
                             <path d="M73 14 L76 23 L85 26 L76 29 L73 38 L70 29 L61 26 L70 23 Z" fill="white"/>
@@ -34,46 +41,121 @@
                     <span class="brand-title">Note<span class="brand-accent">X</span></span>
                 </div>
 
-                <button class="circle-btn" type="button" onclick="toggleDark()" title="Toggle Theme">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-                </button>
+                <div class="glassy-badge-icon" id="glassyTopBadge">
+                    <svg id="glassyBadgeSvg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                        <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                    </svg>
+                </div>
             </div>
 
-            <p class="auth-subtitle">Your neon-fast workspace for notes, tasks &amp; deep focus.</p>
+            <!-- ==================== VIEW 1: LOGIN / REGISTER ==================== -->
+            <div id="authFormsView">
+                <p class="auth-subtitle">Your neon-fast workspace for notes, tasks &amp; Gemini AI.</p>
 
-            <% if (authError) { %>
-                <div class="auth-error"><%= authError %></div>
-            <% } %>
+                <div id="authLiveError" class="auth-error"<%- authError ? '' : ' style="display:none;"' %>><%= authError || '' %></div>
 
-            <div class="auth-tabs">
-                <button type="button" class="auth-tab active" id="loginTabBtn" onclick="switchAuth('login')">Sign In</button>
-                <button type="button" class="auth-tab" id="regTabBtn" onclick="switchAuth('register')">Create Account</button>
+                <div class="auth-tabs glassy-tabs">
+                    <button type="button" class="auth-tab active" id="loginTabBtn" onclick="switchAuth('login')">Sign In</button>
+                    <button type="button" class="auth-tab" id="regTabBtn" onclick="switchAuth('register')">Create Account</button>
+                </div>
+
+                <!-- SIGN IN FORM -->
+                <form id="loginForm" action="/auth/login" method="POST" class="auth-form">
+                    <label>Email Address</label>
+                    <input type="email" name="email" required placeholder="name@gmail.com">
+
+                    <label>Password</label>
+                    <input type="password" name="password" required placeholder="Enter your password">
+
+                    <button type="submit" class="btn-primary auth-submit glassy-submit-btn">Sign In</button>
+                </form>
+
+                <!-- REGISTER FORM (SENDS 6-DIGIT REAL GMAIL OTP) -->
+                <form id="registerForm" class="auth-form" style="display:none;" onsubmit="handleOtpRegisterStart(event)">
+                    <label>Full Name</label>
+                    <input type="text" id="regNameInput" name="name" required minlength="2" placeholder="Your Name">
+
+                    <label>Gmail Address (OTP Verified)</label>
+                    <input type="email" id="regEmailInput" name="email" required placeholder="yourname@gmail.com">
+
+                    <label>Password</label>
+                    <input type="password" id="regPasswordInput" name="password" required minlength="4" placeholder="Create password">
+
+                    <button type="submit" id="sendOtpBtn" class="btn-primary auth-submit glassy-submit-btn">Send Verification Code</button>
+                </form>
+
+                <!-- 1-CLICK SIGN IN WITH GOOGLE -->
+                <% if (safeGoogleClientId) { %>
+                    <div class="auth-divider"><span>or continue with</span></div>
+                    <div class="google-auth-wrap">
+                        <div id="googleSignInBtn"></div>
+                    </div>
+                <% } %>
             </div>
 
-            <form id="loginForm" action="/auth/login" method="POST" class="auth-form">
-                <label>Email Address</label>
-                <input type="email" name="email" required placeholder="name@example.com">
+            <!-- ==================== VIEW 2: GLASSY OTP V4 ANIMATED STAGE ==================== -->
+            <div id="otpVerifyView" class="otp-v4-view" style="display:none;">
+                <h2 class="otp-v4-title" id="otpV4Title">Verify Your Email</h2>
+                <p class="otp-v4-sub" id="otpV4Sub">
+                    We've sent a 6-digit code to <strong id="otpTargetEmail"></strong>.<br>
+                    It'll auto-verify once entered.
+                </p>
 
-                <label>Password</label>
-                <input type="password" name="password" required placeholder="Enter your password">
+                <div id="otpLiveError" class="auth-error" style="display:none; margin-bottom:10px;"></div>
 
-                <button type="submit" class="btn-primary auth-submit">Sign In</button>
-            </form>
+                <!-- Morph Stage: 1x6 Row -> 3x2 Connected Circuit Grid -> Center Spark Burst -> Emerald Check -->
+                <div class="otp-morph-stage" id="otpMorphStage">
+                    <canvas id="otpBurstCanvas" class="otp-burst-canvas" width="320" height="190"></canvas>
 
-            <form id="registerForm" action="/auth/register" method="POST" class="auth-form" style="display:none;">
-                <label>Full Name</label>
-                <input type="text" name="name" required placeholder="Your Name">
+                    <svg class="otp-circuit-svg" id="otpCircuitSvg" viewBox="0 0 320 148" fill="none">
+                        <path class="circuit-line" d="M 70 38 L 250 38" />
+                        <path class="circuit-line" d="M 70 110 L 250 110" />
+                        <path class="circuit-line" d="M 70 38 L 70 110" />
+                        <path class="circuit-line" d="M 160 38 L 160 110" />
+                        <path class="circuit-line" d="M 250 38 L 250 110" />
 
-                <label>Email Address</label>
-                <input type="email" name="email" required placeholder="name@example.com">
+                        <path class="circuit-pulse" d="M 70 38 L 250 38 L 250 110 L 70 110 Z" />
+                        <path class="circuit-pulse circuit-pulse-2" d="M 160 38 L 160 110" />
+                    </svg>
 
-                <label>Password</label>
-                <input type="password" name="password" required minlength="4" placeholder="Create password">
+                    <div class="otp-boxes-layer" id="otpBoxesLayer">
+                        <input type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code" class="otp-digit-box" data-idx="0" aria-label="Digit 1">
+                        <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="1" aria-label="Digit 2">
+                        <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="2" aria-label="Digit 3">
+                        <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="3" aria-label="Digit 4">
+                        <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="4" aria-label="Digit 5">
+                        <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="5" aria-label="Digit 6">
+                    </div>
 
-                <button type="submit" class="btn-primary auth-submit">Create Free Account</button>
-            </form>
+                    <div class="otp-verified-check" id="otpVerifiedCheck">
+                        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline class="check-stroke" points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="otp-v4-footer" id="otpFooterControls">
+                    <span>Didn't receive the code?</span>
+                    <button type="button" class="otp-link-btn" id="otpResendBtn" onclick="resendOtpCode()">Resend</button>
+                    <span class="otp-sep">•</span>
+                    <button type="button" class="otp-link-btn" onclick="backToRegisterForm()">Change Email</button>
+                </div>
+
+                <div class="otp-secure-pill" id="otpSecurePill">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+                    <span>Verified and Secure</span>
+                </div>
+            </div>
         </div>
     </div>
+
+    <% if (safeGoogleClientId) { %>
+        <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <% } %>
 
 <% } else { %>
 
@@ -108,7 +190,7 @@
                     </div>
 
                     <div class="dropdown">
-                        <button class="btn-primary" type="button" onclick="toggleDropdown(event)" title="Shortcut: N">
+                        <button class="btn-primary" type="button" onclick="toggleDropdown(event)" title="Create New">
                             <svg class="icon-svg-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                             <span>Create</span>
                         </button>
@@ -290,6 +372,7 @@
                     %>
                         <div class="card"
                              onclick="openNoteView(this, event)"
+                             data-id="<%= note.id %>"
                              data-owner="<%= note.user_id %>"
                              data-cat="<%= note.category %>"
                              data-pin="<%= Boolean(note.pinned) %>"
@@ -498,7 +581,7 @@
                         <h2 class="section-title">Workspace Analytics</h2>
                         <p class="section-sub">Live overview of your notes, tasks, writing volume, and 7-day momentum.</p>
                     </div>
-                    <button type="button" class="btn-secondary" onclick="loadAnalyticsDashboard()">↻ Refresh</button>
+                    <button type="button" class="btn-secondary" id="anRefreshBtn" onclick="loadAnalyticsDashboard(true)">↻ Refresh</button>
                 </div>
 
                 <div class="analytics-kpi-grid">
@@ -556,7 +639,7 @@
                 <div class="section-head-row">
                     <div>
                         <h2 class="section-title">Account &amp; Workspace Settings</h2>
-                        <p class="section-sub">Manage your profile, theme, accent color, alarm alerts, privacy, and data backups.</p>
+                        <p class="section-sub">Manage your profile, theme, alarm alerts, and data backups.</p>
                     </div>
                     <a href="/auth/logout" class="btn-danger" style="text-decoration:none;">⏻ Logout</a>
                 </div>
@@ -571,32 +654,41 @@
 
                             <label>Email Address</label>
                             <input type="email" id="setProfileEmail" required placeholder="name@example.com">
-                            <small id="setMasterEmailHint" class="settings-hint" style="display:none;">Master Admin email is controlled via your .env file.</small>
 
                             <button type="submit" class="btn-primary" id="setProfileBtn">Save Profile</button>
                         </form>
                     </section>
 
-                    <!-- 2. PASSWORD -->
-                    <section class="settings-card">
-                        <h3> Change Password</h3>
-                        <p id="setMasterPwdNotice" class="settings-hint" style="display:none; margin-bottom:10px;">
-                            Master Admin password is managed via <code>MASTER_ADMIN_PASSWORD</code> in your <code>.env</code> file.
-                        </p>
-                        <form id="settingsPasswordForm" class="settings-form" onsubmit="savePasswordSettings(event)">
-                            <label>Current Password</label>
-                            <input type="password" id="setCurrentPwd" required placeholder="Enter current password">
+                    <% if (user.role !== 'admin') { %>
+                        <!-- 2. PASSWORD (USERS ONLY) -->
+                        <section class="settings-card">
+                            <h3>🔒 Change Password</h3>
+                            <form id="settingsPasswordForm" class="settings-form" onsubmit="savePasswordSettings(event)">
+                                <label>Current Password</label>
+                                <input type="password" id="setCurrentPwd" required placeholder="Enter current password">
 
-                            <label>New Password</label>
-                            <input type="password" id="setNewPwd" required minlength="4" placeholder="Enter new password">
+                                <label>New Password</label>
+                                <input type="password" id="setNewPwd" required minlength="4" placeholder="Enter new password">
 
-                            <button type="submit" class="btn-primary" id="setPwdBtn">Update Password</button>
-                        </form>
-                    </section>
+                                <button type="submit" class="btn-primary" id="setPwdBtn">Update Password</button>
+                            </form>
+                        </section>
+                    <% } else { %>
+                        <!-- 2. DATA EXPORT (BESIDE PROFILE FOR ADMIN) -->
+                        <section class="settings-card">
+                            <h3>📦 Export Your Data</h3>
+                            <p class="settings-hint" style="margin-bottom:14px;">Download portable backups of your notes, checklists, and tasks anytime.</p>
+                            <div class="export-btn-stack">
+                                <button type="button" class="btn-secondary export-btn" onclick="exportWorkspacePdf()">📄 Export Workspace as PDF</button>
+                                <button type="button" class="btn-secondary export-btn" onclick="exportDataFile('markdown')">📝 Export as Markdown (.md)</button>
+                                <button type="button" class="btn-secondary export-btn" onclick="exportDataFile('json')">🗂️ Export Full Backup (.json)</button>
+                            </div>
+                        </section>
+                    <% } %>
 
-                    <!-- 3. APPEARANCE, ALERTS, PRIVACY & PREFERENCES -->
+                    <!-- 3. APPEARANCE, ALERTS & PREFERENCES -->
                     <section class="settings-card settings-span-2">
-                        <h3> Appearance, Alerts &amp; Preferences</h3>
+                        <h3>🎨 Appearance &amp; Alerts</h3>
                         <form id="settingsPrefsForm" class="settings-form" onsubmit="savePreferencesSettings(event)">
                             <div class="settings-two-col">
                                 <div>
@@ -615,19 +707,6 @@
                                         <option value="Personal">Personal</option>
                                     </select>
                                 </div>
-                            </div>
-
-                            <label style="margin-top:6px;">Accent Color</label>
-                            <div class="accent-picker-row">
-                                <button type="button" class="accent-dot" style="background:#0284c7;" onclick="pickAccentColor('#0284c7')" title="Ocean Blue"></button>
-                                <button type="button" class="accent-dot" style="background:#06b6d4;" onclick="pickAccentColor('#06b6d4')" title="Turquoise"></button>
-                                <button type="button" class="accent-dot" style="background:#0d9488;" onclick="pickAccentColor('#0d9488')" title="Teal"></button>
-                                <button type="button" class="accent-dot" style="background:#22d3ee;" onclick="pickAccentColor('#22d3ee')" title="Neon Cyan"></button>
-                                <button type="button" class="accent-dot" style="background:#6366f1;" onclick="pickAccentColor('#6366f1')" title="Indigo"></button>
-                                <label class="studio-picker">
-                                    <input type="color" id="setAccentColor" value="#06b6d4" oninput="pickAccentColor(this.value)">
-                                    <span>Custom</span>
-                                </label>
                             </div>
 
                             <div class="settings-toggles">
@@ -654,46 +733,51 @@
                                         <button type="button" class="alert-pill" data-alert-mode="mute" onclick="setAlertMode('mute')">🔇 Mute</button>
                                     </div>
                                 </div>
-
-                                <label class="toggle-row">
-                                    <div>
-                                        <strong>Privacy Blur Mode</strong>
-                                        <small>Blur note previews on screen until hovered (ideal for public/projector demos).</small>
-                                    </div>
-                                    <input type="checkbox" id="setPrivacyMode" onchange="applyPrivacyMode(this.checked)">
-                                </label>
                             </div>
 
                             <button type="submit" class="btn-primary" id="setPrefsBtn" style="width:fit-content;">Save Preferences</button>
                         </form>
                     </section>
 
-                    <!-- 4. DATA EXPORT CENTER -->
-                    <section class="settings-card">
-                        <h3> Export Your Data</h3>
-                        <p class="settings-hint" style="margin-bottom:14px;">Download portable backups of your notes, checklists, and tasks anytime.</p>
-                        <div class="export-btn-stack">
-                            <button type="button" class="btn-secondary export-btn" onclick="exportWorkspacePdf()">📄 Export Workspace as PDF</button>
-                            <button type="button" class="btn-secondary export-btn" onclick="exportDataFile('markdown')">📝 Export as Markdown (.md)</button>
-                            <button type="button" class="btn-secondary export-btn" onclick="exportDataFile('json')">🗂️ Export Full Backup (.json)</button>
-                        </div>
-                    </section>
+                    <% if (user.role === 'admin') { %>
+                        <!-- 4. ADMIN MANAGE USERS (PERMANENTLY DELETE ANY USER) -->
+                        <section class="settings-card settings-span-2">
+                            <div class="section-head-row" style="margin-bottom:12px;">
+                                <h3 style="margin:0;">👥 Manage Users</h3>
+                                <button type="button" class="btn-small secondary" onclick="loadAdminUsers(true)">↻ Refresh Users</button>
+                            </div>
+                            <p class="settings-hint" style="margin-bottom:12px;">
+                                View registered accounts and permanently remove any user along with their notes and tasks.
+                            </p>
+                            <div id="adminUsersList" class="admin-users-list">
+                                <p class="settings-hint">Loading users...</p>
+                            </div>
+                        </section>
+                    <% } else { %>
+                        <!-- 4. DATA EXPORT CENTER (USERS) -->
+                        <section class="settings-card">
+                            <h3>📦 Export Your Data</h3>
+                            <p class="settings-hint" style="margin-bottom:14px;">Download portable backups of your notes, checklists, and tasks anytime.</p>
+                            <div class="export-btn-stack">
+                                <button type="button" class="btn-secondary export-btn" onclick="exportWorkspacePdf()">📄 Export Workspace as PDF</button>
+                                <button type="button" class="btn-secondary export-btn" onclick="exportDataFile('markdown')">📝 Export as Markdown (.md)</button>
+                                <button type="button" class="btn-secondary export-btn" onclick="exportDataFile('json')">🗂️ Export Full Backup (.json)</button>
+                            </div>
+                        </section>
 
-                    <!-- 5. DELETE ACCOUNT -->
-                    <section class="settings-card danger-card">
-                        <h3>🗑️ Delete Account</h3>
-                        <p class="settings-hint" style="margin-bottom:12px;">
-                            Permanently delete your account along with all notes, tasks, and links. This cannot be undone.
-                        </p>
-                        <p id="setMasterDeleteNotice" class="settings-hint" style="display:none; color:#d97706;">
-                            Master Admin account is protected and cannot be deleted from UI.
-                        </p>
-                        <form id="settingsDeleteForm" class="settings-form" onsubmit="requestAccountDeletion(event)">
-                            <label>Confirm Password</label>
-                            <input type="password" id="setDeletePwd" required placeholder="Enter password to confirm">
-                            <button type="submit" class="btn-danger" id="setDeleteBtn">Delete Account Forever</button>
-                        </form>
-                    </section>
+                        <!-- 5. DELETE ACCOUNT (USERS ONLY) -->
+                        <section class="settings-card danger-card">
+                            <h3>🗑️ Delete Account</h3>
+                            <p class="settings-hint" style="margin-bottom:12px;">
+                                Permanently delete your account along with all notes, tasks, and links. This cannot be undone.
+                            </p>
+                            <form id="settingsDeleteForm" class="settings-form" onsubmit="requestAccountDeletion(event)">
+                                <label>Confirm Password</label>
+                                <input type="password" id="setDeletePwd" required placeholder="Enter password to confirm">
+                                <button type="submit" class="btn-danger" id="setDeleteBtn">Delete Account Forever</button>
+                            </form>
+                        </section>
+                    <% } %>
                 </div>
             </div>
         </div>
@@ -852,17 +936,26 @@
                     </div>
                 </div>
 
-                <!-- AI ASSISTANT BAR -->
+                <!-- AI ASSISTANT BAR (FULL GEMINI SUITE) -->
                 <div id="aiAssistantBar" class="ai-bar">
-                    <div class="ai-bar-label">
-                        <span class="ai-spark">✨</span>
-                        <span>AI Assistant</span>
+                    <div class="ai-bar-top">
+                        <div class="ai-bar-label">
+                            <span class="ai-spark">✨</span>
+                            <span>Gemini AI Assistant</span>
+                        </div>
+                        <div class="ai-bar-actions">
+                            <button type="button" class="ai-btn" onclick="runAiAssist('summarize')">Summarize</button>
+                            <button type="button" class="ai-btn" onclick="runAiAssist('expand')">Expand</button>
+                            <button type="button" class="ai-btn" onclick="runAiAssist('translate')">Hinglish</button>
+                            <button type="button" class="ai-btn" onclick="runAiAssist('study_qa')">Study Q&amp;A</button>
+                            <button type="button" class="ai-btn" onclick="runAiAssist('extract_tasks')">Tasks</button>
+                            <button type="button" class="ai-btn" onclick="runAiAssist('suggest_tags')">Auto Tags</button>
+                            <button type="button" class="ai-btn ai-btn-primary" onclick="runAiAssist('polish')">Polish</button>
+                        </div>
                     </div>
-                    <div class="ai-bar-actions">
-                        <button type="button" class="ai-btn" onclick="runAiAssist('summarize')">Summarize</button>
-                        <button type="button" class="ai-btn" onclick="runAiAssist('extract_tasks')">Extract Tasks</button>
-                        <button type="button" class="ai-btn" onclick="runAiAssist('suggest_tags')">Auto Tags</button>
-                        <button type="button" class="ai-btn ai-btn-primary" onclick="runAiAssist('polish')">Polish Writing</button>
+                    <div class="ai-custom-row">
+                        <input type="text" id="aiCustomPrompt" class="ai-custom-input" placeholder="Ask Gemini anything (e.g. Write notes on DBMS Joins, make short points...)" onkeydown="if(event.key==='Enter'){event.preventDefault();runCustomAiPrompt();}">
+                        <button type="button" class="btn-small" onclick="runCustomAiPrompt()">✨ Ask AI</button>
                     </div>
                 </div>
 
@@ -893,15 +986,11 @@
 
                 <div id="richEditorWrap" class="rich-editor-wrap">
                     <div class="editor-subbar">
-                        <div class="mode-switch">
-                            <button type="button" class="mode-btn active" id="modeRichBtn" onclick="switchEditorMode('rich')">Visual</button>
-                            <button type="button" class="mode-btn" id="modeMdBtn" onclick="switchEditorMode('markdown')">Markdown</button>
-                        </div>
-
                         <div class="quick-editor-btns">
-                            <button type="button" class="mini-tool-btn" onclick="editorUndo()" title="Undo (Ctrl+Z)">↶ Undo</button>
-                            <button type="button" class="mini-tool-btn" onclick="editorRedo()" title="Redo (Ctrl+Y)">↷ Redo</button>
+                            <button type="button" class="mini-tool-btn" onclick="editorUndo()" title="Undo">↶ Undo</button>
+                            <button type="button" class="mini-tool-btn" onclick="editorRedo()" title="Redo">↷ Redo</button>
                             <button type="button" class="mini-tool-btn" onclick="insertEditorTable()" title="Insert 3x3 Table">⊞ Table</button>
+                            <button type="button" class="mini-tool-btn" onclick="cleanEditorFormatting()" title="Remove Bold, Lists & Formatting">✕ Clear Format</button>
                         </div>
 
                         <span class="editor-metrics" id="editorMetrics">0 words • 0 min read</span>
@@ -922,12 +1011,9 @@
                         <button class="ql-list" value="ordered" title="Numbered List"></button>
                         <button class="ql-blockquote" title="Quote"></button>
                         <button class="ql-code-block" title="Code Block"></button>
-                        <button class="ql-clean" title="Clear Formatting"></button>
                     </div>
 
                     <div id="quillEditor"></div>
-
-                    <textarea id="markdownInput" class="markdown-area" style="display:none;" placeholder="# Heading&#10;**Bold**, *Italic*, `code`&#10;- Bullet list&#10;| Col 1 | Col 2 |&#10;| --- | --- |&#10;| Data 1 | Data 2 |" oninput="onMarkdownInput()"></textarea>
                 </div>
 
                 <div id="checklistArea" class="editor-content" style="display: none;">
@@ -936,7 +1022,7 @@
                 </div>
 
                 <div class="popup-btns">
-                    <button type="submit" class="btn-primary" id="saveBtn" style="width: 100%; justify-content: center;">Save Note (Ctrl + S)</button>
+                    <button type="submit" class="btn-primary" id="saveBtn" style="width: 100%; justify-content: center;">Save Note</button>
                 </div>
             </form>
         </div>
@@ -973,7 +1059,7 @@
                     </div>
                 </div>
 
-                <div class="task-form-grid">
+                <div class="task-date-stack">
                     <div>
                         <label>Due Date</label>
                         <input type="datetime-local" id="taskDueInput">
@@ -1000,7 +1086,7 @@
         </div>
     </div>
 
-    <!-- NOTE READER POPUP (WITH CONNECTED NOTES, BACKLINKS, AI SUMMARY & PDF EXPORT) -->
+    <!-- NOTE READER POPUP -->
     <div class="view-popup-bg" id="viewPopup" onclick="if(event.target === this) closeNoteView()">
         <div class="view-popup-box" id="viewModalBox">
             <div class="view-popup-head">
@@ -1010,7 +1096,7 @@
                     <span class="time" id="viewReadTime" style="margin-left: 8px;"></span>
                 </div>
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                    <button type="button" class="btn-small ai-reader-btn" onclick="runReaderAiSummary()"> AI Summary</button>
+                    <button type="button" class="btn-small ai-reader-btn" onclick="runReaderAiSummary()">✨ AI Summary</button>
                     <button type="button" class="btn-small secondary" onclick="exportActiveNotePdf()" title="Export Note to PDF">📄 PDF</button>
                     <button type="button" class="btn-small" id="viewEditBtn" onclick="editFromView()">Edit Note</button>
                     <button type="button" class="circle-btn" onclick="closeNoteView()" title="Close (Esc)">✕</button>

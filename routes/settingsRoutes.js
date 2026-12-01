@@ -5,17 +5,6 @@ const { requireAuth, clearSessionCookie } = require('../middleware/auth');
 const router = express.Router();
 router.use(requireAuth);
 
-let privacyColReady = false;
-async function ensurePrivacyColumn() {
-    if (privacyColReady) return;
-    try {
-        await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS privacy_mode BOOLEAN DEFAULT false');
-        privacyColReady = true;
-    } catch {
-        // Ignore if concurrent migration runs
-    }
-}
-
 function stripHtmlToPlain(html) {
     return String(html || '')
         .replace(/<\/(p|div|li|h[1-6]|br|tr)>/gi, '\n')
@@ -67,6 +56,9 @@ router.get('/analytics', async (req, res) => {
         let checklistNotes = 0;
         let totalWords = 0;
 
+        const taskStatus = { todo: 0, in_progress: 0, completed: 0 };
+        const taskPriority = { high: 0, medium: 0, low: 0 };
+
         notes.forEach((n) => {
             if (n.is_trashed) {
                 trashedNotes++;
@@ -78,24 +70,33 @@ router.get('/analytics', async (req, res) => {
             }
             activeNotes++;
             if (n.is_favorite) favoriteNotes++;
-            if (n.note_type === 'checklist') checklistNotes++;
-            else richNotes++;
+            if (n.note_type === 'checklist') {
+                checklistNotes++;
+                if (Array.isArray(n.checklist)) {
+                    n.checklist.forEach((item) => {
+                        if (!item) return;
+                        if (item.done) taskStatus.completed++;
+                        else taskStatus.todo++;
+                        totalWords += countWords(item.text);
+                    });
+                }
+            } else {
+                richNotes++;
+                totalWords += countWords(n.content);
+            }
 
             const cat = n.category || 'Work';
             categories[cat] = (categories[cat] || 0) + 1;
-            totalWords += countWords(n.content);
         });
-
-        const taskStatus = { todo: 0, in_progress: 0, completed: 0 };
-        const taskPriority = { high: 0, medium: 0, low: 0 };
 
         tasks.forEach((t) => {
             if (taskStatus[t.status] !== undefined) taskStatus[t.status]++;
             if (taskPriority[t.priority] !== undefined) taskPriority[t.priority]++;
         });
 
+        const totalAllTasks = taskStatus.todo + taskStatus.in_progress + taskStatus.completed;
         const completionRate =
-            tasks.length > 0 ? Math.round((taskStatus.completed / tasks.length) * 100) : 0;
+            totalAllTasks > 0 ? Math.round((taskStatus.completed / totalAllTasks) * 100) : 0;
 
         // Last 7 days activity trend
         const days = [];
@@ -121,6 +122,7 @@ router.get('/analytics', async (req, res) => {
             if (dayMap[k]) dayMap[k].tasks++;
         });
 
+        res.setHeader('Cache-Control', 'no-store');
         res.json({
             summary: {
                 activeNotes,
@@ -131,7 +133,7 @@ router.get('/analytics', async (req, res) => {
                 checklistNotes,
                 totalWords,
                 totalLinks: linksRes.rows.length,
-                totalTasks: tasks.length,
+                totalTasks: totalAllTasks,
                 completionRate,
             },
             categories,
@@ -147,10 +149,9 @@ router.get('/analytics', async (req, res) => {
 // ==================== 2. SETTINGS FETCH & PROFILE ====================
 router.get('/settings', async (req, res) => {
     try {
-        await ensurePrivacyColumn();
         const result = await pool.query(
-            `SELECT id, name, email, role, theme_pref, accent_color, default_category,
-                    notifications_enabled, COALESCE(privacy_mode, false) AS privacy_mode, created_at
+            `SELECT id, name, email, role, theme_pref, default_category,
+                    notifications_enabled, created_at
              FROM users WHERE id = $1`,
             [req.user.id]
         );
@@ -180,16 +181,12 @@ router.patch('/settings/profile', async (req, res) => {
         }
 
         const isMaster = user.email.trim().toLowerCase() === MASTER_ADMIN.email;
-        if (isMaster && cleanEmail !== MASTER_ADMIN.email) {
-            return res.status(400).json({
-                error: 'Master Admin email is locked in .env. Update MASTER_ADMIN_EMAIL in .env to change it.',
-            });
-        }
+        const finalEmail = isMaster ? MASTER_ADMIN.email : cleanEmail;
 
-        if (cleanEmail !== user.email.trim().toLowerCase()) {
+        if (!isMaster && finalEmail !== user.email.trim().toLowerCase()) {
             const dup = await pool.query(
                 'SELECT id FROM users WHERE LOWER(email) = $1 AND id != $2',
-                [cleanEmail, user.id]
+                [finalEmail, user.id]
             );
             if (dup.rows.length > 0) {
                 return res.status(400).json({ error: 'This email is already in use by another account.' });
@@ -198,7 +195,7 @@ router.patch('/settings/profile', async (req, res) => {
 
         const updated = await pool.query(
             'UPDATE users SET name = $1, email = $2 WHERE id = $3 RETURNING id, name, email',
-            [cleanName, cleanEmail, user.id]
+            [cleanName, finalEmail, user.id]
         );
         await pool.query('UPDATE notes SET author_name = $1 WHERE user_id = $2', [cleanName, user.id]);
 
@@ -208,17 +205,16 @@ router.patch('/settings/profile', async (req, res) => {
     }
 });
 
-// ==================== 3. CHANGE PASSWORD ====================
+// ==================== 3. CHANGE PASSWORD (USERS ONLY) ====================
 router.patch('/settings/password', async (req, res) => {
     try {
         const user = req.user;
-        const currentPassword = String(req.body.currentPassword || '').trim();
+        const rawCurrent = String(req.body.currentPassword || '');
+        const currentPassword = rawCurrent.trim();
         const newPassword = String(req.body.newPassword || '').trim();
 
         if (user.email.trim().toLowerCase() === MASTER_ADMIN.email) {
-            return res.status(400).json({
-                error: 'Master Admin password is managed via MASTER_ADMIN_PASSWORD in your .env file.',
-            });
+            return res.status(403).json({ error: 'Not available for this account.' });
         }
         if (!currentPassword || !newPassword) {
             return res.status(400).json({ error: 'Both current and new passwords are required.' });
@@ -228,7 +224,8 @@ router.patch('/settings/password', async (req, res) => {
         }
 
         const check = await pool.query('SELECT password FROM users WHERE id = $1', [user.id]);
-        if (check.rows.length === 0 || check.rows[0].password !== hashPassword(currentPassword)) {
+        const storedHash = check.rows[0]?.password;
+        if (!storedHash || (storedHash !== hashPassword(currentPassword) && storedHash !== hashPassword(rawCurrent))) {
             return res.status(400).json({ error: 'Current password is incorrect.' });
         }
 
@@ -243,32 +240,25 @@ router.patch('/settings/password', async (req, res) => {
     }
 });
 
-// ==================== 4. PREFERENCES (THEME, ACCENT, PRIVACY, NOTIFS) ====================
+// ==================== 4. PREFERENCES (THEME, DEFAULT CATEGORY, NOTIFS) ====================
 router.patch('/settings/preferences', async (req, res) => {
     try {
-        await ensurePrivacyColumn();
         const user = req.user;
-
         const validThemes = new Set(['dark', 'light', 'system']);
         const validCats = new Set(['Work', 'Dev', 'Personal']);
 
         const themePref = validThemes.has(req.body.theme_pref) ? req.body.theme_pref : 'dark';
-        const accentColor = /^#[0-9a-fA-F]{6}$/.test(req.body.accent_color || '')
-            ? req.body.accent_color
-            : '#00d4ff';
         const defaultCategory = validCats.has(req.body.default_category)
             ? req.body.default_category
             : 'Work';
         const notificationsEnabled = Boolean(req.body.notifications_enabled);
-        const privacyMode = Boolean(req.body.privacy_mode);
 
         const updated = await pool.query(
             `UPDATE users
-             SET theme_pref = $1, accent_color = $2, default_category = $3,
-                 notifications_enabled = $4, privacy_mode = $5
-             WHERE id = $6
-             RETURNING theme_pref, accent_color, default_category, notifications_enabled, privacy_mode`,
-            [themePref, accentColor, defaultCategory, notificationsEnabled, privacyMode, user.id]
+             SET theme_pref = $1, default_category = $2, notifications_enabled = $3
+             WHERE id = $4
+             RETURNING theme_pref, default_category, notifications_enabled`,
+            [themePref, defaultCategory, notificationsEnabled, user.id]
         );
 
         res.json({ success: true, preferences: updated.rows[0] });
@@ -360,33 +350,98 @@ router.get('/export/markdown', async (req, res) => {
     }
 });
 
-// ==================== 6. PERMANENT ACCOUNT DELETION (ATOMIC TRANSACTION) ====================
+// ==================== 6. USER SELF-ACCOUNT DELETION ====================
 router.delete('/settings/account', async (req, res) => {
     const client = await pool.connect();
     try {
         const user = req.user;
-        const password = String(req.body.password || '').trim();
+        const rawPassword = String(req.body.password || '');
+        const password = rawPassword.trim();
 
         if (user.email.trim().toLowerCase() === MASTER_ADMIN.email) {
-            return res.status(400).json({ error: 'Master Admin account cannot be deleted from UI.' });
+            return res.status(403).json({ error: 'Not allowed for this account.' });
         }
         if (!password) {
             return res.status(400).json({ error: 'Enter your password to confirm account deletion.' });
         }
 
         const verify = await client.query('SELECT password FROM users WHERE id = $1', [user.id]);
-        if (verify.rows.length === 0 || verify.rows[0].password !== hashPassword(password)) {
+        const storedHash = verify.rows[0]?.password;
+        if (!storedHash || (storedHash !== hashPassword(password) && storedHash !== hashPassword(rawPassword))) {
             return res.status(400).json({ error: 'Incorrect password. Account was not deleted.' });
         }
 
         await client.query('BEGIN');
-        await client.query('DELETE FROM note_links WHERE user_id = $1', [user.id]);
+        await client.query('DELETE FROM note_links WHERE user_id = $1 OR source_note_id IN (SELECT id FROM notes WHERE user_id = $1) OR target_note_id IN (SELECT id FROM notes WHERE user_id = $1)', [user.id]);
         await client.query('DELETE FROM tasks WHERE user_id = $1', [user.id]);
         await client.query('DELETE FROM notes WHERE user_id = $1', [user.id]);
         await client.query('DELETE FROM users WHERE id = $1', [user.id]);
         await client.query('COMMIT');
 
         clearSessionCookie(res);
+        res.json({ success: true });
+    } catch (err) {
+        await client.query('ROLLBACK');
+        res.status(500).json({ error: err.message });
+    } finally {
+        client.release();
+    }
+});
+
+// ==================== 7. ADMIN USER MANAGEMENT (LIST & PERMANENT DELETE ANY USER) ====================
+router.get('/admin/users', async (req, res) => {
+    try {
+        if (req.user.role !== 'admin') {
+            return res.status(403).json({ error: 'Admin access required.' });
+        }
+
+        const result = await pool.query(
+            `SELECT u.id, u.name, u.email, u.role, u.created_at,
+                    (SELECT COUNT(*)::int FROM notes n WHERE n.user_id = u.id) AS notes_count,
+                    (SELECT COUNT(*)::int FROM tasks t WHERE t.user_id = u.id) AS tasks_count
+             FROM users u
+             WHERE LOWER(u.email) != $1
+             ORDER BY u.created_at DESC`,
+            [MASTER_ADMIN.email]
+        );
+
+        res.setHeader('Cache-Control', 'no-store');
+        res.json(result.rows);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+router.delete('/admin/users/:id', async (req, res) => {
+    if (req.user.role !== 'admin') {
+        return res.status(403).json({ error: 'Admin access required.' });
+    }
+
+    const targetId = parseInt(req.params.id, 10);
+    if (!Number.isInteger(targetId)) {
+        return res.status(400).json({ error: 'Invalid user ID.' });
+    }
+
+    const client = await pool.connect();
+    try {
+        const target = await client.query('SELECT id, email FROM users WHERE id = $1', [targetId]);
+        if (target.rows.length === 0) {
+            return res.status(404).json({ error: 'User not found.' });
+        }
+        if (target.rows[0].email.trim().toLowerCase() === MASTER_ADMIN.email) {
+            return res.status(403).json({ error: 'Cannot delete Master Admin.' });
+        }
+
+        await client.query('BEGIN');
+        await client.query(
+            'DELETE FROM note_links WHERE user_id = $1 OR source_note_id IN (SELECT id FROM notes WHERE user_id = $1) OR target_note_id IN (SELECT id FROM notes WHERE user_id = $1)',
+            [targetId]
+        );
+        await client.query('DELETE FROM tasks WHERE user_id = $1', [targetId]);
+        await client.query('DELETE FROM notes WHERE user_id = $1', [targetId]);
+        await client.query('DELETE FROM users WHERE id = $1', [targetId]);
+        await client.query('COMMIT');
+
         res.json({ success: true });
     } catch (err) {
         await client.query('ROLLBACK');

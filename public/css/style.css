@@ -1810,3 +1810,594 @@ body.is-desktop .mobile-vibrate-only { display: none !important; }
         font-size: 20px;
     }
 }
+/* =====================================================================
+   PHASE 10: GEMINI AI CUSTOM BAR & AUTO-CONTRAST SAFETY
+   ===================================================================== */
+
+.ai-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.ai-bar-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ai-custom-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.ai-custom-input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 12.5px;
+    outline: none;
+}
+
+.ai-custom-input:focus {
+    border-color: var(--accent);
+}
+/* =====================================================================
+   PHASE 11: GLASSY OTP V4 ANIMATED AUTH & GOOGLE SIGN-IN UI
+   ===================================================================== */
+
+.glassy-v4-bg {
+    position: relative;
+    min-height: 100vh;
+    width: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 20% 20%, #071b33 0%, #030712 58%, #010409 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.glassy-grid-overlay {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+    background-size: 28px 28px;
+    pointer-events: none;
+    opacity: 0.55;
+}
+
+.glassy-ribbon {
+    position: absolute;
+    border-radius: 999px;
+    pointer-events: none;
+    filter: blur(2px);
+}
+
+.ribbon-1 {
+    width: 135vw;
+    height: 220px;
+    top: 12%;
+    left: -18vw;
+    background: linear-gradient(105deg, transparent 5%, rgba(14, 165, 233, 0.08) 28%, rgba(56, 189, 248, 0.42) 50%, rgba(2, 132, 199, 0.14) 72%, transparent 95%);
+    border-top: 1px solid rgba(186, 230, 253, 0.45);
+    border-bottom: 1px solid rgba(14, 165, 233, 0.25);
+    transform: rotate(-14deg);
+    animation: ribbonFloat1 9s ease-in-out infinite alternate;
+}
+
+.ribbon-2 {
+    width: 130vw;
+    height: 180px;
+    top: 42%;
+    left: -14vw;
+    background: linear-gradient(95deg, transparent 10%, rgba(30, 64, 175, 0.35) 35%, rgba(125, 211, 252, 0.48) 54%, rgba(3, 105, 161, 0.22) 76%, transparent 95%);
+    border-top: 1.5px solid rgba(224, 242, 254, 0.55);
+    transform: rotate(12deg);
+    animation: ribbonFloat2 11s ease-in-out infinite alternate;
+}
+
+.ribbon-3 {
+    width: 120vw;
+    height: 260px;
+    bottom: -40px;
+    left: -10vw;
+    background: radial-gradient(ellipse at center, rgba(14, 165, 233, 0.26) 0%, rgba(15, 23, 42, 0.5) 55%, transparent 80%);
+    transform: rotate(-6deg);
+    animation: ribbonFloat1 13s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes ribbonFloat1 {
+    0% { transform: translateY(-14px) rotate(-14deg) scaleX(1); }
+    100% { transform: translateY(18px) rotate(-11deg) scaleX(1.04); }
+}
+
+@keyframes ribbonFloat2 {
+    0% { transform: translateY(16px) rotate(11deg); }
+    100% { transform: translateY(-18px) rotate(15deg); }
+}
+
+.glassy-v4-card {
+    position: relative;
+    z-index: 5;
+    width: 100%;
+    max-width: 425px;
+    padding: 30px 28px 28px;
+    border-radius: 26px;
+    background: linear-gradient(155deg, rgba(15, 23, 42, 0.72) 0%, rgba(6, 13, 28, 0.84) 100%);
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.72),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18),
+        0 0 40px rgba(14, 165, 233, 0.12);
+    transition: border-color 0.45s ease, box-shadow 0.45s ease;
+}
+
+.glassy-v4-card.verified-glow {
+    border-color: rgba(52, 211, 153, 0.45);
+    box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.75),
+        inset 0 1px 0 rgba(167, 243, 208, 0.25),
+        0 0 55px rgba(16, 185, 129, 0.22);
+}
+
+.glassy-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+}
+
+.glassy-badge-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #93c5fd;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glassy-badge-icon.is-verified {
+    color: #34d399;
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(52, 211, 153, 0.5);
+    box-shadow: 0 0 22px rgba(16, 185, 129, 0.35);
+    transform: scale(1.08);
+}
+
+.glassy-tabs {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.glassy-submit-btn {
+    box-shadow: 0 10px 26px rgba(6, 182, 212, 0.32);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glassy-submit-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 14px 32px rgba(6, 182, 212, 0.45);
+}
+
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 18px 0 14px;
+    color: rgba(148, 163, 184, 0.8);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.google-auth-wrap {
+    display: flex;
+    justify-content: center;
+    min-height: 44px;
+}
+
+/* ==================== OTP V4 MORPH STAGE ==================== */
+.otp-v4-view {
+    text-align: center;
+    animation: fadeSlideUp 0.35s ease;
+}
+
+@keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.otp-v4-title {
+    margin: 6px 0 6px;
+    font-size: 24px;
+    font-weight: 800;
+    color: #f8fafc;
+    letter-spacing: -0.4px;
+    transition: color 0.35s ease;
+}
+
+.otp-v4-title .accent-ok {
+    color: #34d399;
+}
+
+.otp-v4-sub {
+    margin: 0 0 18px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: rgba(148, 163, 184, 0.9);
+}
+
+.otp-v4-sub strong {
+    color: #e2e8f0;
+}
+
+.otp-morph-stage {
+    position: relative;
+    width: 100%;
+    max-width: 320px;
+    height: 148px;
+    margin: 8px auto 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.otp-burst-canvas {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 320px;
+    height: 190px;
+    pointer-events: none;
+    z-index: 6;
+}
+
+.otp-circuit-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.otp-morph-stage.stage-grid .otp-circuit-svg {
+    opacity: 1;
+}
+
+.circuit-line {
+    stroke: rgba(148, 163, 184, 0.28);
+    stroke-width: 1.4;
+}
+
+.circuit-pulse {
+    stroke: #38bdf8;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-dasharray: 46 210;
+    stroke-dashoffset: 256;
+    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.85));
+}
+
+.otp-morph-stage.stage-grid .circuit-pulse {
+    animation: circuitFlow 1.15s linear infinite;
+}
+
+.otp-morph-stage.stage-grid .circuit-pulse-2 {
+    stroke: #34d399;
+    stroke-dasharray: 28 72;
+    animation-duration: 0.85s;
+}
+
+@keyframes circuitFlow {
+    from { stroke-dashoffset: 256; }
+    to { stroke-dashoffset: 0; }
+}
+
+.otp-boxes-layer {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+}
+
+.otp-digit-box {
+    position: absolute;
+    top: 50%;
+    width: 44px;
+    height: 54px;
+    transform: translate(-50%, -50%);
+    border-radius: 13px;
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    background: rgba(10, 18, 34, 0.78);
+    color: #f8fafc;
+    font-size: 21px;
+    font-weight: 800;
+    text-align: center;
+    outline: none;
+    caret-color: #38bdf8;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 20px rgba(0, 0, 0, 0.35);
+    transition:
+        left 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+        top 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.32s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.otp-digit-box:focus {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22), 0 0 18px rgba(56, 189, 248, 0.32);
+    background: rgba(14, 30, 56, 0.9);
+}
+
+.otp-digit-box.filled {
+    border-color: rgba(125, 211, 252, 0.55);
+}
+
+/* Row Positions (1x6) */
+.otp-digit-box[data-idx="0"] { left: 9%; }
+.otp-digit-box[data-idx="1"] { left: 25.4%; }
+.otp-digit-box[data-idx="2"] { left: 41.8%; }
+.otp-digit-box[data-idx="3"] { left: 58.2%; }
+.otp-digit-box[data-idx="4"] { left: 74.6%; }
+.otp-digit-box[data-idx="5"] { left: 91%; }
+
+/* Morph State: 3x2 Connected Floating Grid */
+.otp-morph-stage.stage-grid .otp-digit-box {
+    border-color: rgba(56, 189, 248, 0.68);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.3);
+}
+.otp-morph-stage.stage-grid .otp-digit-box[data-idx="0"] { left: 21.875%; top: 25.675%; }
+.otp-morph-stage.stage-grid .otp-digit-box[data-idx="1"] { left: 50%; top: 25.675%; }
+.otp-morph-stage.stage-grid .otp-digit-box[data-idx="2"] { left: 78.125%; top: 25.675%; }
+.otp-morph-stage.stage-grid .otp-digit-box[data-idx="3"] { left: 21.875%; top: 74.325%; }
+.otp-morph-stage.stage-grid .otp-digit-box[data-idx="4"] { left: 50%; top: 74.325%; }
+.otp-morph-stage.stage-grid .otp-digit-box[data-idx="5"] { left: 78.125%; top: 74.325%; }
+
+/* Converge to Center State */
+.otp-morph-stage.stage-converge .otp-digit-box {
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) scale(0.25);
+    opacity: 0;
+}
+
+.otp-morph-stage.stage-converge .otp-circuit-svg {
+    opacity: 0;
+}
+
+/* Error Shake State */
+.otp-morph-stage.stage-error .otp-digit-box {
+    border-color: #f43f5e;
+    box-shadow: 0 0 14px rgba(244, 63, 94, 0.35);
+    animation: otpShake 0.4s ease;
+}
+
+@keyframes otpShake {
+    0%, 100% { margin-left: 0; }
+    25% { margin-left: -6px; }
+    50% { margin-left: 6px; }
+    75% { margin-left: -4px; }
+}
+
+/* Emerald Verified Check Box */
+.otp-verified-check {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 66px;
+    height: 66px;
+    border-radius: 18px;
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #34d399;
+    background: radial-gradient(circle at 30% 30%, rgba(16, 185, 129, 0.28), rgba(6, 78, 59, 0.32));
+    border: 1.5px solid rgba(52, 211, 153, 0.65);
+    box-shadow: 0 0 34px rgba(16, 185, 129, 0.42), inset 0 1px 0 rgba(167, 243, 208, 0.35);
+    transition: transform 0.48s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.35s ease;
+}
+
+.otp-morph-stage.stage-verified .otp-verified-check {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+}
+
+.otp-verified-check .check-stroke {
+    stroke-dasharray: 36;
+    stroke-dashoffset: 36;
+    transition: stroke-dashoffset 0.5s ease 0.15s;
+}
+
+.otp-morph-stage.stage-verified .otp-verified-check .check-stroke {
+    stroke-dashoffset: 0;
+}
+
+.otp-v4-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    color: rgba(148, 163, 184, 0.85);
+    margin-top: 8px;
+}
+
+.otp-link-btn {
+    background: none;
+    border: none;
+    color: #38bdf8;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+    padding: 2px 4px;
+}
+
+.otp-link-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.otp-sep {
+    opacity: 0.4;
+}
+
+.otp-secure-pill {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 12px;
+    color: #34d399;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    animation: fadeSlideUp 0.4s ease;
+}
+
+.otp-secure-pill.show {
+    display: inline-flex;
+}
+
+@media (max-width: 420px) {
+    .glassy-v4-card {
+        padding: 24px 18px;
+        border-radius: 22px;
+    }
+
+    .otp-digit-box {
+        width: 39px;
+        height: 48px;
+        font-size: 18px;
+        border-radius: 11px;
+    }
+}
+/* =====================================================================
+   PHASE 12: VIDEO-STYLE CHAMFERED GLASS CARD & LIQUID BLUE RIBBONS
+   ===================================================================== */
+
+.glassy-v4-bg {
+    background: #02050c !important;
+}
+
+.glassy-v4-bg::before,
+.glassy-v4-bg::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    border-radius: 50%;
+    filter: blur(1px);
+}
+
+.glassy-v4-bg::before {
+    width: 140vmax;
+    height: 54vmax;
+    top: -18vmax;
+    left: -24vmax;
+    background: radial-gradient(
+        ellipse at 50% 62%,
+        rgba(125, 211, 252, 0.36) 0%,
+        rgba(14, 165, 233, 0.42) 22%,
+        rgba(12, 74, 110, 0.35) 45%,
+        transparent 72%
+    );
+    border-bottom: 2px solid rgba(186, 230, 253, 0.45);
+    transform: rotate(-16deg);
+    animation: liquidSweepA 8s ease-in-out infinite alternate;
+}
+
+.glassy-v4-bg::after {
+    width: 135vmax;
+    height: 48vmax;
+    bottom: -16vmax;
+    right: -24vmax;
+    background: radial-gradient(
+        ellipse at 48% 35%,
+        rgba(186, 230, 253, 0.3) 0%,
+        rgba(2, 132, 199, 0.44) 26%,
+        rgba(15, 23, 42, 0.65) 56%,
+        transparent 76%
+    );
+    border-top: 2px solid rgba(125, 211, 252, 0.42);
+    transform: rotate(15deg);
+    animation: liquidSweepB 10s ease-in-out infinite alternate;
+}
+
+@keyframes liquidSweepA {
+    0% { transform: translate(-2%, -3%) rotate(-17deg) scale(1); }
+    100% { transform: translate(3%, 4%) rotate(-12deg) scale(1.06); }
+}
+
+@keyframes liquidSweepB {
+    0% { transform: translate(2%, 3%) rotate(14deg) scale(1.04); }
+    100% { transform: translate(-3%, -4%) rotate(19deg) scale(0.98); }
+}
+
+/* Video jaisa cut-corner (chamfered) frosted glass frame */
+.glassy-v4-card {
+    border-radius: 18px !important;
+    clip-path: polygon(
+        22px 0%, calc(100% - 22px) 0%,
+        100% 22px, 100% calc(100% - 22px),
+        calc(100% - 22px) 100%, 22px 100%,
+        0% calc(100% - 22px), 0% 22px
+    );
+    background: linear-gradient(160deg, rgba(16, 26, 46, 0.68) 0%, rgba(5, 10, 22, 0.86) 100%) !important;
+    animation: cardDropIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cardDropIn {
+    0% { opacity: 0; transform: translateY(22px) scale(0.95); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.glassy-submit-btn {
+    position: relative;
+    overflow: hidden;
+}
+
+.glassy-submit-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.28) 50%, transparent 75%);
+    transform: translateX(-100%);
+    animation: btnShimmer 3.2s ease-in-out infinite;
+}
+
+@keyframes btnShimmer {
+    0%, 55% { transform: translateX(-100%); }
+    100% { transform: translateX(120%); }
+}

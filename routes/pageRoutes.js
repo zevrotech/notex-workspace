@@ -65,6 +65,7 @@ router.get('/', async (req, res) => {
         if (!user) {
             return res.render('node', {
                 user: null,
+                googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
                 notes: [],
                 tasks: [],
                 noteLinks: [],
@@ -74,6 +75,16 @@ router.get('/', async (req, res) => {
                 authError: null,
             });
         }
+
+        // Auto-clear expired reminders (>1 min old) so old alarms never reappear or ring on new logins
+        await Promise.all([
+            pool.query(
+                `UPDATE notes SET reminder_at = NULL WHERE reminder_at IS NOT NULL AND reminder_at < NOW() - INTERVAL '1 minute'`
+            ),
+            pool.query(
+                `UPDATE tasks SET reminder_at = NULL WHERE reminder_at IS NOT NULL AND (reminder_at < NOW() - INTERVAL '1 minute' OR status = 'completed')`
+            ),
+        ]);
 
         const isAdmin = user.role === 'admin';
         const notesSql = isAdmin

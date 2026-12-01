@@ -343,34 +343,50 @@ function offlinePolishHtml(plainText) {
     return htmlParts.join('');
 }
 
-async function tryGeminiLiveAI(action, title, plainText) {
+async function callGeminiModel(apiKey, promptText) {
+    const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    for (const model of models) {
+        try {
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: promptText }] }],
+                }),
+            });
+            if (!response.ok) continue;
+            const data = await response.json();
+            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+            if (text) return text;
+        } catch {
+            continue;
+        }
+    }
+    return null;
+}
+
+async function tryGeminiLiveAI(action, title, plainText, customPrompt = '') {
     const apiKey = (process.env.GEMINI_API_KEY || '').trim();
     if (!apiKey || typeof fetch !== 'function') return null;
 
     const prompts = {
-        summarize: `Summarize this note into 3 to 4 crisp bullet points (plain text, each starting with "• "). Title: "${title}"\nContent:\n${plainText}`,
+        summarize: `Summarize this note into 3 to 5 crisp bullet points (plain text, each starting with "• "). Title: "${title}"\nContent:\n${plainText}`,
         extract_tasks: `Extract actionable tasks from this note. Return ONLY a valid JSON array of objects like [{"title":"...","priority":"high|medium|low"}]. No markdown fences. Title: "${title}"\nContent:\n${plainText}`,
         suggest_tags: `Suggest 4 to 5 concise single-word lowercase tags for this note. Return ONLY a valid JSON array of strings like ["javascript","react"]. No markdown fences. Title: "${title}"\nContent:\n${plainText}`,
-        polish: `Rewrite and structure this note cleanly with proper grammar, headings (<h3>), paragraphs (<p>), and bullet lists (<ul><li>) where appropriate. Return ONLY clean HTML (no markdown fences). Title: "${title}"\nContent:\n${plainText}`,
+        polish: `Rewrite and structure this note cleanly with proper grammar, headings (<h3>), paragraphs (<p>), and bullet lists (<ul><li>). Return ONLY clean HTML (no markdown fences). Title: "${title}"\nContent:\n${plainText}`,
+        expand: `Expand this note into a detailed, well-structured, easy-to-read note with headings (<h3>), clear explanations (<p>), and practical bullet points (<ul><li>). Return ONLY clean HTML (no markdown fences). Title: "${title}"\nContent:\n${plainText}`,
+        translate: `Rewrite and explain this note in simple, natural everyday Hinglish (Hindi written in English letters) so it is super easy to remember and revise. Return ONLY clean HTML using <h3>, <p>, <ul><li> (no markdown fences). Title: "${title}"\nContent:\n${plainText}`,
+        study_qa: `Create 4 to 5 important Q&A / revision questions with crisp answers based on this note. Return ONLY clean HTML using <h3>, <p><strong>Q:</strong> ...</p>, <p><strong>A:</strong> ...</p> (no markdown fences). Title: "${title}"\nContent:\n${plainText}`,
+        custom: `You are NoteX AI Assistant inside a note editor. Follow the user's instruction accurately.\nUser Instruction: "${customPrompt}"\nCurrent Note Title: "${title}"\nCurrent Note Content:\n${plainText || '(Empty note — generate fresh content directly)'}\n\nReturn ONLY clean HTML using <h3>, <p>, <ul><li>, <strong>, <pre><code> where helpful (no markdown fences, no \`\`\`html wrapper).`,
     };
 
+    const rawText = await callGeminiModel(apiKey, prompts[action]);
+    if (!rawText) return null;
+
+    const cleanText = rawText.replace(/^```[a-z]*\n?/i, '').replace(/```$/i, '').trim();
+
     try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                contents: [{ parts: [{ text: prompts[action] }] }],
-            }),
-        });
-
-        if (!response.ok) return null;
-        const data = await response.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (!text) return null;
-
-        const cleanText = text.replace(/^```[a-z]*\n?/i, '').replace(/```$/i, '').trim();
-
         if (action === 'summarize') {
             const bullets = cleanText.split('\n').map((l) => l.replace(/^[•\-*]\s*/, '').trim()).filter(Boolean);
             return { engine: 'Gemini Live AI', summary: cleanText, bullets };
@@ -383,32 +399,46 @@ async function tryGeminiLiveAI(action, title, plainText) {
             const parsed = JSON.parse(cleanText);
             if (Array.isArray(parsed)) return { engine: 'Gemini Live AI', tags: parsed.slice(0, 6) };
         }
-        if (action === 'polish') {
+        if (['polish', 'expand', 'translate', 'study_qa', 'custom'].includes(action)) {
             return { engine: 'Gemini Live AI', polishedHtml: cleanText };
         }
         return null;
     } catch {
+        if (['polish', 'expand', 'translate', 'study_qa', 'custom'].includes(action)) {
+            return { engine: 'Gemini Live AI', polishedHtml: `<p>${cleanText.replace(/\n/g, '<br>')}</p>` };
+        }
         return null;
     }
 }
 
 router.post('/ai/assist', async (req, res) => {
     try {
-        const { action, title, content } = req.body;
+        const { action, title, content, prompt } = req.body;
         const plainText = stripHtml(content);
         const cleanTitle = String(title || '').trim();
+        const cleanPrompt = String(prompt || '').trim();
 
-        if (!['summarize', 'extract_tasks', 'suggest_tags', 'polish'].includes(action)) {
+        const allowed = ['summarize', 'extract_tasks', 'suggest_tags', 'polish', 'expand', 'translate', 'study_qa', 'custom'];
+        if (!allowed.includes(action)) {
             return res.status(400).json({ error: 'Unsupported AI action.' });
         }
-        if (!plainText && !cleanTitle) {
-            return res.status(400).json({ error: 'Write some note content first for AI analysis.' });
+        if (action === 'custom' && !cleanPrompt) {
+            return res.status(400).json({ error: 'Type an instruction for AI first.' });
+        }
+        if (action !== 'custom' && !plainText && !cleanTitle) {
+            return res.status(400).json({ error: 'Write a title or note content first.' });
         }
 
-        const liveResult = await tryGeminiLiveAI(action, cleanTitle, plainText);
+        const liveResult = await tryGeminiLiveAI(action, cleanTitle, plainText, cleanPrompt);
         if (liveResult) return res.json(liveResult);
 
-        // Instant Built-in Offline Smart Engine
+        if (['expand', 'translate', 'study_qa', 'custom'].includes(action)) {
+            return res.status(503).json({
+                error: 'Gemini Live AI unavailable. Check GEMINI_API_KEY in Render Environment / .env.',
+            });
+        }
+
+        // Built-in Offline Fallback for core actions
         if (action === 'summarize') {
             const out = offlineSummarize(cleanTitle, plainText);
             return res.json({ engine: 'NoteX Smart Engine', ...out });

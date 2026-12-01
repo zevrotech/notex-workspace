@@ -3742,3 +3742,447 @@ window.addEventListener('DOMContentLoaded', () => {
     renderUpcomingReminders();
     setInterval(checkDueReminders, 1000);
 });
+// =========================================================
+// PHASE 11: GLASSY OTP V4 ANIMATION + GOOGLE 1-CLICK AUTH
+// =========================================================
+
+let otpPendingEmail = '';
+let otpPendingName = '';
+let otpPendingPass = '';
+let otpVerifying = false;
+let otpResendTimer = null;
+
+function setAuthErrorMsg(msg, targetId = 'authLiveError') {
+    const el = document.getElementById(targetId);
+    if (!el) return;
+    if (!msg) {
+        el.style.display = 'none';
+        el.innerText = '';
+    } else {
+        el.innerText = msg;
+        el.style.display = 'block';
+    }
+}
+
+function resetOtpStageUI() {
+    const stage = document.getElementById('otpMorphStage');
+    const card = document.getElementById('glassyAuthCard');
+    const badge = document.getElementById('glassyTopBadge');
+    const footer = document.getElementById('otpFooterControls');
+    const securePill = document.getElementById('otpSecurePill');
+    const titleEl = document.getElementById('otpV4Title');
+    const subEl = document.getElementById('otpV4Sub');
+
+    if (stage) stage.className = 'otp-morph-stage';
+    if (card) card.classList.remove('verified-glow');
+    if (badge) badge.classList.remove('is-verified');
+    if (footer) footer.style.display = 'flex';
+    if (securePill) securePill.classList.remove('show');
+    if (titleEl) titleEl.innerHTML = 'Verify Your Email';
+    if (subEl) {
+        subEl.innerHTML = `We've sent a 6-digit code to <strong id="otpTargetEmail">${escapeHtml(otpPendingEmail)}</strong>.<br>It'll auto-verify once entered.`;
+    }
+    document.querySelectorAll('.otp-digit-box').forEach((inp) => {
+        inp.value = '';
+        inp.disabled = false;
+        inp.classList.remove('filled');
+    });
+    setAuthErrorMsg('', 'otpLiveError');
+}
+
+function startResendCooldown(seconds = 30) {
+    const btn = document.getElementById('otpResendBtn');
+    if (!btn) return;
+    clearInterval(otpResendTimer);
+    let left = seconds;
+    btn.disabled = true;
+    btn.innerText = `Resend (${left}s)`;
+    otpResendTimer = setInterval(() => {
+        left--;
+        if (left <= 0) {
+            clearInterval(otpResendTimer);
+            btn.disabled = false;
+            btn.innerText = 'Resend';
+        } else {
+            btn.innerText = `Resend (${left}s)`;
+        }
+    }, 1000);
+}
+
+async function handleOtpRegisterStart(e) {
+    e.preventDefault();
+    setAuthErrorMsg('', 'authLiveError');
+
+    const name = (document.getElementById('regNameInput')?.value || '').trim();
+    const email = (document.getElementById('regEmailInput')?.value || '').trim().toLowerCase();
+    const password = (document.getElementById('regPasswordInput')?.value || '').trim();
+    const btn = document.getElementById('sendOtpBtn');
+
+    if (btn) {
+        btn.disabled = true;
+        btn.innerText = 'Sending 6-Digit Code...';
+    }
+
+    try {
+        const res = await fetch('/auth/send-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, email, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            setAuthErrorMsg(data.error || 'Could not send OTP.', 'authLiveError');
+            return;
+        }
+
+        otpPendingEmail = email;
+        otpPendingName = name;
+        otpPendingPass = password;
+
+        document.getElementById('authFormsView').style.display = 'none';
+        document.getElementById('otpVerifyView').style.display = 'block';
+        resetOtpStageUI();
+        startResendCooldown(30);
+
+        const firstBox = document.querySelector('.otp-digit-box[data-idx="0"]');
+        setTimeout(() => firstBox?.focus(), 120);
+        showToast('6-digit verification code sent to your inbox! ✉️', 'success');
+    } catch {
+        setAuthErrorMsg('Network error sending verification code.', 'authLiveError');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerText = 'Send Verification Code';
+        }
+    }
+}
+
+async function resendOtpCode() {
+    if (!otpPendingEmail || !otpPendingName || !otpPendingPass) return;
+    setAuthErrorMsg('', 'otpLiveError');
+    const btn = document.getElementById('otpResendBtn');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerText = 'Sending...';
+    }
+    try {
+        const res = await fetch('/auth/send-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: otpPendingName,
+                email: otpPendingEmail,
+                password: otpPendingPass,
+            }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            setAuthErrorMsg(data.error || 'Resend failed.', 'otpLiveError');
+            if (btn) {
+                btn.disabled = false;
+                btn.innerText = 'Resend';
+            }
+            return;
+        }
+        startResendCooldown(30);
+        showToast('Fresh OTP sent to your email ✓', 'success');
+    } catch {
+        setAuthErrorMsg('Network error resending OTP.', 'otpLiveError');
+    }
+}
+
+function backToRegisterForm() {
+    clearInterval(otpResendTimer);
+    document.getElementById('otpVerifyView').style.display = 'none';
+    document.getElementById('authFormsView').style.display = 'block';
+    setAuthErrorMsg('', 'authLiveError');
+}
+
+// Emerald Spark & Geometric Particle Burst (Glassy OTP V4)
+function fireEmeraldBurst() {
+    const canvas = document.getElementById('otpBurstCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const colors = ['#34d399', '#10b981', '#6ee7b7', '#a7f3d0', '#38bdf8', '#ffffff'];
+
+    const particles = Array.from({ length: 46 }, () => {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2.2 + Math.random() * 5.2;
+        return {
+            x: cx,
+            y: cy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: 2.5 + Math.random() * 4.5,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 0.25,
+            shape: Math.floor(Math.random() * 3), // 0=dot, 1=square, 2=triangle
+            color: colors[Math.floor(Math.random() * colors.length)],
+            alpha: 1,
+            decay: 0.018 + Math.random() * 0.016,
+        };
+    });
+
+    function drawFrame() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        particles.forEach((p) => {
+            if (p.alpha <= 0) return;
+            alive = true;
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vx *= 0.94;
+            p.vy *= 0.94;
+            p.rot += p.vrot;
+            p.alpha = Math.max(0, p.alpha - p.decay);
+
+            ctx.save();
+            ctx.globalAlpha = p.alpha;
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.shadowColor = p.color;
+            ctx.shadowBlur = 8;
+
+            if (p.shape === 0) {
+                ctx.beginPath();
+                ctx.arc(0, 0, p.size * 0.6, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (p.shape === 1) {
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+            } else {
+                ctx.beginPath();
+                ctx.moveTo(0, -p.size * 0.7);
+                ctx.lineTo(p.size * 0.65, p.size * 0.6);
+                ctx.lineTo(-p.size * 0.65, p.size * 0.6);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+        });
+        if (alive) requestAnimationFrame(drawFrame);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    requestAnimationFrame(drawFrame);
+}
+
+function playVerifiedSuccessAnimation(headlineSub = "Your email has been verified.<br>You're all set to continue.") {
+    const stage = document.getElementById('otpMorphStage');
+    const card = document.getElementById('glassyAuthCard');
+    const badge = document.getElementById('glassyTopBadge');
+    const badgeSvg = document.getElementById('glassyBadgeSvg');
+    const titleEl = document.getElementById('otpV4Title');
+    const subEl = document.getElementById('otpV4Sub');
+    const footer = document.getElementById('otpFooterControls');
+    const securePill = document.getElementById('otpSecurePill');
+
+    if (stage) {
+        stage.classList.remove('stage-grid');
+        stage.classList.add('stage-converge');
+    }
+
+    setTimeout(() => {
+        fireEmeraldBurst();
+        if (stage) stage.classList.add('stage-verified');
+        if (card) card.classList.add('verified-glow');
+        if (badge) badge.classList.add('is-verified');
+        if (badgeSvg) {
+            badgeSvg.innerHTML = '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline>';
+        }
+        if (titleEl) titleEl.innerHTML = 'Verified <span class="accent-ok">Successfully</span>';
+        if (subEl) subEl.innerHTML = headlineSub;
+        if (footer) footer.style.display = 'none';
+        if (securePill) securePill.classList.add('show');
+    }, 360);
+
+    setTimeout(() => {
+        window.location.href = '/';
+    }, 1850);
+}
+
+async function triggerOtpAutoVerify(otpCode) {
+    if (otpVerifying) return;
+    otpVerifying = true;
+    setAuthErrorMsg('', 'otpLiveError');
+
+    const stage = document.getElementById('otpMorphStage');
+    const boxes = document.querySelectorAll('.otp-digit-box');
+    boxes.forEach((b) => (b.disabled = true));
+
+    // Step 1: Morph 1x6 row into connected 3x2 glowing circuit grid
+    if (stage) stage.classList.add('stage-grid');
+
+    const startTime = Date.now();
+    try {
+        const res = await fetch('/auth/verify-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: otpPendingEmail, otp: otpCode }),
+        });
+        const data = await res.json();
+
+        // Let the circuit grid animation breathe for at least 950ms so it feels crisp
+        const elapsed = Date.now() - startTime;
+        if (elapsed < 950) {
+            await new Promise((r) => setTimeout(r, 950 - elapsed));
+        }
+
+        if (!res.ok) {
+            if (stage) {
+                stage.classList.remove('stage-grid');
+                stage.classList.add('stage-error');
+            }
+            setAuthErrorMsg(data.error || 'Incorrect OTP. Try again.', 'otpLiveError');
+            setTimeout(() => {
+                if (stage) stage.classList.remove('stage-error');
+                boxes.forEach((b) => {
+                    b.disabled = false;
+                    b.value = '';
+                    b.classList.remove('filled');
+                });
+                boxes[0]?.focus();
+                otpVerifying = false;
+            }, 520);
+            return;
+        }
+
+        playVerifiedSuccessAnimation(
+            data.isTemp
+                ? "Temporary session verified.<br>Account auto-deletes on logout."
+                : "Your Gmail has been verified.<br>You're all set to continue."
+        );
+    } catch {
+        if (stage) stage.classList.remove('stage-grid');
+        setAuthErrorMsg('Network error verifying OTP.', 'otpLiveError');
+        boxes.forEach((b) => (b.disabled = false));
+        otpVerifying = false;
+    }
+}
+
+function initOtpDigitInputs() {
+    const boxes = Array.from(document.querySelectorAll('.otp-digit-box'));
+    if (!boxes.length) return;
+
+    boxes.forEach((box, idx) => {
+        box.addEventListener('input', (e) => {
+            const digits = e.target.value.replace(/\D/g, '');
+            if (!digits) {
+                e.target.value = '';
+                e.target.classList.remove('filled');
+                return;
+            }
+
+            // Support pasting full 6 digits into any box
+            if (digits.length > 1) {
+                digits.slice(0, 6).split('').forEach((ch, i) => {
+                    if (boxes[i]) {
+                        boxes[i].value = ch;
+                        boxes[i].classList.add('filled');
+                    }
+                });
+                const combined = boxes.map((b) => b.value).join('');
+                if (combined.length === 6) triggerOtpAutoVerify(combined);
+                else boxes[Math.min(digits.length, 5)]?.focus();
+                return;
+            }
+
+            e.target.value = digits[0];
+            e.target.classList.add('filled');
+            if (idx < boxes.length - 1) {
+                boxes[idx + 1].focus();
+            }
+
+            const code = boxes.map((b) => b.value).join('');
+            if (code.length === 6) {
+                triggerOtpAutoVerify(code);
+            }
+        });
+
+        box.addEventListener('keydown', (e) => {
+            if (e.key === 'Backspace' && !box.value && idx > 0) {
+                boxes[idx - 1].value = '';
+                boxes[idx - 1].classList.remove('filled');
+                boxes[idx - 1].focus();
+            }
+        });
+
+        box.addEventListener('paste', (e) => {
+            e.preventDefault();
+            const pasted = (e.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+            if (!pasted) return;
+            pasted.split('').forEach((ch, i) => {
+                if (boxes[i]) {
+                    boxes[i].value = ch;
+                    boxes[i].classList.add('filled');
+                }
+            });
+            const code = boxes.map((b) => b.value).join('');
+            if (code.length === 6) triggerOtpAutoVerify(code);
+            else boxes[Math.min(pasted.length, 5)]?.focus();
+        });
+    });
+}
+
+// === 1-CLICK SIGN IN WITH GOOGLE HANDLER ===
+async function handleGoogleCredentialResponse(response) {
+    if (!response?.credential) return;
+    setAuthErrorMsg('', 'authLiveError');
+
+    try {
+        const res = await fetch('/auth/google', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ credential: response.credential }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            setAuthErrorMsg(data.error || 'Google Sign-In failed.', 'authLiveError');
+            return;
+        }
+
+        // Play the Glassy V4 Verified Success Animation before entering workspace
+        document.getElementById('authFormsView').style.display = 'none';
+        document.getElementById('otpVerifyView').style.display = 'block';
+        document.getElementById('otpBoxesLayer').style.display = 'none';
+        document.getElementById('otpCircuitSvg').style.display = 'none';
+        playVerifiedSuccessAnimation(
+            `Welcome back, <strong>${escapeHtml(data.name || 'User')}</strong>.<br>Signed in securely with Google.`
+        );
+    } catch {
+        setAuthErrorMsg('Network error during Google Sign-In.', 'authLiveError');
+    }
+}
+
+function initGoogleSignInButton() {
+    const wrapper = document.getElementById('authWrapper');
+    const btnHost = document.getElementById('googleSignInBtn');
+    const clientId = (wrapper?.dataset.googleClientId || '').trim();
+    if (!clientId || !btnHost) return;
+
+    const tryRender = (tries = 0) => {
+        if (window.google?.accounts?.id) {
+            window.google.accounts.id.initialize({
+                client_id: clientId,
+                callback: handleGoogleCredentialResponse,
+            });
+            window.google.accounts.id.renderButton(btnHost, {
+                theme: 'filled_black',
+                size: 'large',
+                shape: 'pill',
+                width: 320,
+                text: 'continue_with',
+            });
+        } else if (tries < 25) {
+            setTimeout(() => tryRender(tries + 1), 200);
+        }
+    };
+    tryRender();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    initOtpDigitInputs();
+    initGoogleSignInButton();
+});

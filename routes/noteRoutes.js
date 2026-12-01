@@ -354,16 +354,30 @@ router.patch('/notes/:id/checklist', async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
-
 // PERMANENT DELETE
 router.delete('/notes/:id', async (req, res) => {
     try {
         const user = req.user;
-        if (user.role === 'admin') {
-            await pool.query('DELETE FROM notes WHERE id = $1', [req.params.id]);
-        } else {
-            await pool.query('DELETE FROM notes WHERE id = $1 AND user_id = $2', [req.params.id, user.id]);
+        const noteId = parseInt(req.params.id, 10);
+        if (!Number.isInteger(noteId)) {
+            return res.status(400).json({ error: 'Invalid note ID.' });
         }
+
+        const checkQuery =
+            user.role === 'admin'
+                ? 'SELECT id FROM notes WHERE id = $1'
+                : 'SELECT id FROM notes WHERE id = $1 AND user_id = $2';
+        const checkParams = user.role === 'admin' ? [noteId] : [noteId, user.id];
+        const exists = await pool.query(checkQuery, checkParams);
+
+        if (exists.rows.length === 0) {
+            return res.status(404).json({ error: 'Note not found or access denied.' });
+        }
+
+        await pool.query('DELETE FROM note_links WHERE source_note_id = $1 OR target_note_id = $1', [noteId]);
+        await pool.query('UPDATE tasks SET note_id = NULL WHERE note_id = $1', [noteId]);
+        await pool.query('DELETE FROM notes WHERE id = $1', [noteId]);
+
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ error: err.message });
