@@ -4186,3 +4186,131 @@ window.addEventListener('DOMContentLoaded', () => {
     initOtpDigitInputs();
     initGoogleSignInButton();
 });
+// =========================================================
+// PHASE 13: ON-CARD 3D TILT, TAB FLIP & ANIMATED SIGN-IN
+// =========================================================
+
+function initGlassyCardMotion() {
+    const card = document.getElementById('glassyAuthCard');
+    if (!card) return;
+
+    card.addEventListener('mousemove', (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const px = (x / rect.width) * 100;
+        const py = (y / rect.height) * 100;
+        const ry = ((x - rect.width / 2) / (rect.width / 2)) * 5.5;
+        const rx = -((y - rect.height / 2) / (rect.height / 2)) * 5.5;
+
+        card.style.setProperty('--mx', `${px.toFixed(1)}%`);
+        card.style.setProperty('--my', `${py.toFixed(1)}%`);
+        card.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
+        card.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
+    });
+
+    card.addEventListener('mouseleave', () => {
+        card.style.setProperty('--rx', '0deg');
+        card.style.setProperty('--ry', '0deg');
+    });
+}
+
+function triggerCardShake() {
+    const card = document.getElementById('glassyAuthCard');
+    if (!card) return;
+    card.classList.remove('card-shake');
+    void card.offsetWidth;
+    card.classList.add('card-shake');
+    setTimeout(() => card.classList.remove('card-shake'), 460);
+}
+
+// Upgrade switchAuth to play 3D Card Flip animation
+const _p12SwitchAuth = switchAuth;
+switchAuth = function (mode) {
+    const card = document.getElementById('glassyAuthCard');
+    setAuthErrorMsg('', 'authLiveError');
+    if (card) {
+        card.classList.remove('card-flipping');
+        void card.offsetWidth;
+        card.classList.add('card-flipping');
+        setTimeout(() => card.classList.remove('card-flipping'), 480);
+    }
+    _p12SwitchAuth(mode);
+};
+
+// Upgrade Register OTP Start with On-Card Hyper-Scan Beam & Error Shake
+const _p11OtpStart = handleOtpRegisterStart;
+handleOtpRegisterStart = async function (e) {
+    const card = document.getElementById('glassyAuthCard');
+    if (card) card.classList.add('card-scanning');
+    await _p11OtpStart(e);
+    if (card) card.classList.remove('card-scanning');
+    const errEl = document.getElementById('authLiveError');
+    if (errEl && errEl.style.display !== 'none' && errEl.innerText.trim()) {
+        triggerCardShake();
+    }
+};
+
+// Animated Sign-In Directly Inside Card (No Harsh Reload + Emerald Verified Burst)
+function initAnimatedSignInForm() {
+    const loginForm = document.getElementById('loginForm');
+    if (!loginForm) return;
+
+    loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        setAuthErrorMsg('', 'authLiveError');
+
+        const email = (loginForm.querySelector('input[name="email"]')?.value || '').trim();
+        const password = (loginForm.querySelector('input[name="password"]')?.value || '').trim();
+        const submitBtn = loginForm.querySelector('button[type="submit"]');
+        const card = document.getElementById('glassyAuthCard');
+
+        if (card) card.classList.add('card-scanning');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerText = 'Authenticating...';
+        }
+
+        try {
+            const res = await fetch('/auth/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'fetch',
+                },
+                body: JSON.stringify({ email, password }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                if (card) card.classList.remove('card-scanning');
+                setAuthErrorMsg(data.error || 'Invalid email or password.', 'authLiveError');
+                triggerCardShake();
+                return;
+            }
+
+            if (card) card.classList.remove('card-scanning');
+            document.getElementById('authFormsView').style.display = 'none';
+            document.getElementById('otpVerifyView').style.display = 'block';
+            document.getElementById('otpBoxesLayer').style.display = 'none';
+            document.getElementById('otpCircuitSvg').style.display = 'none';
+            playVerifiedSuccessAnimation(
+                `Welcome back, <strong>${escapeHtml(data.name || 'User')}</strong>.<br>Opening your NoteX workspace...`
+            );
+        } catch {
+            if (card) card.classList.remove('card-scanning');
+            setAuthErrorMsg('Network error signing in. Please try again.', 'authLiveError');
+            triggerCardShake();
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerText = 'Sign In';
+            }
+        }
+    });
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    initGlassyCardMotion();
+    initAnimatedSignInForm();
+});

@@ -2401,3 +2401,207 @@ body.is-desktop .mobile-vibrate-only { display: none !important; }
     0%, 55% { transform: translateX(-100%); }
     100% { transform: translateX(120%); }
 }
+/* =====================================================================
+   PHASE 13: CLEAN BACKDROP + FULL ON-CARD ANIMATIONS (BEAM, 3D TILT, FLIP)
+   ===================================================================== */
+
+@property --beam-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+}
+
+/* Calm, Clean Dark Backdrop — Zero Distracting Background Movement */
+.glassy-v4-bg {
+    background: radial-gradient(circle at 50% 45%, #0a162b 0%, #030712 65%, #010308 100%) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 18px 16px !important;
+    perspective: 1200px;
+}
+
+.glassy-v4-bg::before,
+.glassy-v4-bg::after,
+.glassy-ribbon,
+.glassy-grid-overlay {
+    display: none !important;
+    animation: none !important;
+}
+
+/* Animated Hero Page Card */
+.glassy-v4-card {
+    --mx: 50%;
+    --my: 50%;
+    --rx: 0deg;
+    --ry: 0deg;
+    --beam-speed: 3.4s;
+
+    position: relative !important;
+    max-width: 420px;
+    padding: 24px 26px 22px !important;
+    border-radius: 26px !important;
+    clip-path: none !important;
+    overflow: hidden !important;
+    border: 1px solid transparent !important;
+    background:
+        linear-gradient(155deg, rgba(14, 24, 44, 0.94), rgba(6, 11, 24, 0.97)) padding-box,
+        conic-gradient(
+            from var(--beam-angle),
+            rgba(56, 189, 248, 0.14) 0deg,
+            rgba(56, 189, 248, 0.14) 245deg,
+            #0284c7 295deg,
+            #38bdf8 330deg,
+            #34d399 352deg,
+            rgba(56, 189, 248, 0.14) 360deg
+        ) border-box !important;
+    box-shadow:
+        0 26px 65px rgba(0, 0, 0, 0.72),
+        0 0 36px rgba(56, 189, 248, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+    transform: rotateX(var(--rx)) rotateY(var(--ry));
+    transform-style: preserve-3d;
+    transition: transform 0.18s ease-out, box-shadow 0.35s ease;
+    animation:
+        cardBeamOrbit var(--beam-speed) linear infinite,
+        cardEntrancePop 0.65s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+
+@keyframes cardBeamOrbit {
+    from { --beam-angle: 0deg; }
+    to { --beam-angle: 360deg; }
+}
+
+@keyframes cardEntrancePop {
+    0% { opacity: 0; transform: translateY(24px) scale(0.93); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Interactive Mouse-Tracking Glass Spotlight Inside Card */
+.glassy-v4-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        260px circle at var(--mx) var(--my),
+        rgba(56, 189, 248, 0.2),
+        transparent 68%
+    );
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* Subtle Periodic Holographic Sweep Across the Card Surface */
+.glassy-v4-card::after {
+    content: '';
+    position: absolute;
+    top: -120%;
+    left: -60%;
+    width: 220%;
+    height: 45%;
+    background: linear-gradient(
+        180deg,
+        transparent 0%,
+        rgba(56, 189, 248, 0.09) 50%,
+        transparent 100%
+    );
+    transform: rotate(-18deg);
+    pointer-events: none;
+    z-index: 1;
+    animation: cardHoloSweep 4.8s ease-in-out infinite;
+}
+
+@keyframes cardHoloSweep {
+    0% { top: -110%; opacity: 0; }
+    20% { opacity: 1; }
+    65% { top: 135%; opacity: 0; }
+    100% { top: 135%; opacity: 0; }
+}
+
+.glassy-v4-card > * {
+    position: relative;
+    z-index: 2;
+}
+
+/* Hyper-Spin Scanning Mode (While Sending OTP / Logging In) */
+.glassy-v4-card.card-scanning {
+    --beam-speed: 0.9s;
+    box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.78),
+        0 0 48px rgba(56, 189, 248, 0.38) !important;
+}
+
+/* Verified Emerald Ring on Card */
+.glassy-v4-card.verified-glow {
+    --beam-speed: 2.2s;
+    background:
+        linear-gradient(155deg, rgba(10, 28, 34, 0.95), rgba(5, 14, 22, 0.98)) padding-box,
+        conic-gradient(
+            from var(--beam-angle),
+            rgba(52, 211, 153, 0.28) 0deg,
+            #10b981 180deg,
+            #6ee7b7 320deg,
+            rgba(52, 211, 153, 0.28) 360deg
+        ) border-box !important;
+    box-shadow:
+        0 28px 70px rgba(0, 0, 0, 0.78),
+        0 0 55px rgba(16, 185, 129, 0.34) !important;
+}
+
+/* 3D Card Flip Animation on Sign In <-> Create Account Switch */
+.glassy-v4-card.card-flipping {
+    animation:
+        cardBeamOrbit var(--beam-speed) linear infinite,
+        cardTabFlip 0.44s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+@keyframes cardTabFlip {
+    0% { transform: scale(1) rotateY(0deg); }
+    45% { transform: scale(0.96) rotateY(12deg); }
+    100% { transform: scale(1) rotateY(0deg); }
+}
+
+/* Error Shake Directly on Card */
+.glassy-v4-card.card-shake {
+    animation:
+        cardBeamOrbit var(--beam-speed) linear infinite,
+        cardErrorShake 0.42s ease !important;
+}
+
+@keyframes cardErrorShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+}
+
+/* Staggered Input Glow & Lift Inside Card */
+.glassy-v4-card .auth-form {
+    gap: 9px;
+}
+
+.glassy-v4-card .auth-form input {
+    background: rgba(9, 17, 34, 0.85) !important;
+    border: 1.5px solid rgba(148, 163, 184, 0.22) !important;
+    color: #f8fafc !important;
+    transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.2s ease !important;
+}
+
+.glassy-v4-card .auth-form input:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 40px #0b152a inset !important;
+    -webkit-text-fill-color: #f8fafc !important;
+}
+
+.glassy-v4-card .auth-form input:focus {
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22), 0 0 18px rgba(56, 189, 248, 0.28) !important;
+    transform: translateY(-1px);
+}
+
+.glassy-top-bar {
+    margin-bottom: 12px !important;
+}
+
+.auth-divider {
+    margin: 14px 0 12px !important;
+}
