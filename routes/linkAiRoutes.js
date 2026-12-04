@@ -344,7 +344,9 @@ function offlinePolishHtml(plainText) {
 }
 
 async function callGeminiModel(apiKey, promptText) {
-    const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+    let lastError = 'Gemini API request failed.';
+
     for (const model of models) {
         try {
             const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -355,20 +357,26 @@ async function callGeminiModel(apiKey, promptText) {
                     contents: [{ parts: [{ text: promptText }] }],
                 }),
             });
-            if (!response.ok) continue;
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                lastError = data?.error?.message || `HTTP ${response.status} on ${model}`;
+                console.error(`[Gemini Error] ${model} (${response.status}):`, lastError);
+                continue;
+            }
             const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-            if (text) return text;
-        } catch {
-            continue;
+            if (text) return { text, error: null };
+        } catch (err) {
+            lastError = err.message || 'Network error reaching Gemini API.';
+            console.error(`[Gemini Network Error] ${model}:`, lastError);
         }
     }
-    return null;
+    return { text: null, error: lastError };
 }
 
 async function tryGeminiLiveAI(action, title, plainText, customPrompt = '') {
     const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-    if (!apiKey || typeof fetch !== 'function') return null;
+    if (!apiKey) return { error: 'GEMINI_API_KEY missing in .env / Render Environment.' };
+    if (typeof fetch !== 'function') return { error: 'Node fetch unavailable.' };
 
     const prompts = {
         summarize: `Summarize this note into 3 to 5 crisp bullet points (plain text, each starting with "• "). Title: "${title}"\nContent:\n${plainText}`,
@@ -381,33 +389,33 @@ async function tryGeminiLiveAI(action, title, plainText, customPrompt = '') {
         custom: `You are NoteX AI Assistant inside a note editor. Follow the user's instruction accurately.\nUser Instruction: "${customPrompt}"\nCurrent Note Title: "${title}"\nCurrent Note Content:\n${plainText || '(Empty note — generate fresh content directly)'}\n\nReturn ONLY clean HTML using <h3>, <p>, <ul><li>, <strong>, <pre><code> where helpful (no markdown fences, no \`\`\`html wrapper).`,
     };
 
-    const rawText = await callGeminiModel(apiKey, prompts[action]);
-    if (!rawText) return null;
+    const { text: rawText, error } = await callGeminiModel(apiKey, prompts[action]);
+    if (!rawText) return { error };
 
     const cleanText = rawText.replace(/^```[a-z]*\n?/i, '').replace(/```$/i, '').trim();
 
     try {
         if (action === 'summarize') {
             const bullets = cleanText.split('\n').map((l) => l.replace(/^[•\-*]\s*/, '').trim()).filter(Boolean);
-            return { engine: 'Gemini Live AI', summary: cleanText, bullets };
+            return { data: { engine: 'Gemini Live AI', summary: cleanText, bullets } };
         }
         if (action === 'extract_tasks') {
             const parsed = JSON.parse(cleanText);
-            if (Array.isArray(parsed)) return { engine: 'Gemini Live AI', tasks: parsed.slice(0, 8) };
+            if (Array.isArray(parsed)) return { data: { engine: 'Gemini Live AI', tasks: parsed.slice(0, 8) } };
         }
         if (action === 'suggest_tags') {
             const parsed = JSON.parse(cleanText);
-            if (Array.isArray(parsed)) return { engine: 'Gemini Live AI', tags: parsed.slice(0, 6) };
+            if (Array.isArray(parsed)) return { data: { engine: 'Gemini Live AI', tags: parsed.slice(0, 6) } };
         }
         if (['polish', 'expand', 'translate', 'study_qa', 'custom'].includes(action)) {
-            return { engine: 'Gemini Live AI', polishedHtml: cleanText };
+            return { data: { engine: 'Gemini Live AI', polishedHtml: cleanText } };
         }
-        return null;
+        return { error: 'Unexpected AI format.' };
     } catch {
         if (['polish', 'expand', 'translate', 'study_qa', 'custom'].includes(action)) {
-            return { engine: 'Gemini Live AI', polishedHtml: `<p>${cleanText.replace(/\n/g, '<br>')}</p>` };
+            return { data: { engine: 'Gemini Live AI', polishedHtml: `<p>${cleanText.replace(/\n/g, '<br>')}</p>` } };
         }
-        return null;
+        return { error: 'Failed to parse Gemini response.' };
     }
 }
 
@@ -430,15 +438,14 @@ router.post('/ai/assist', async (req, res) => {
         }
 
         const liveResult = await tryGeminiLiveAI(action, cleanTitle, plainText, cleanPrompt);
-        if (liveResult) return res.json(liveResult);
+        if (liveResult?.data) return res.json(liveResult.data);
 
         if (['expand', 'translate', 'study_qa', 'custom'].includes(action)) {
             return res.status(503).json({
-                error: 'Gemini Live AI unavailable. Check GEMINI_API_KEY in Render Environment / .env.',
+                error: liveResult?.error || 'Gemini Live AI unavailable. Check GEMINI_API_KEY.',
             });
         }
 
-        // Built-in Offline Fallback for core actions
         if (action === 'summarize') {
             const out = offlineSummarize(cleanTitle, plainText);
             return res.json({ engine: 'NoteX Smart Engine', ...out });
