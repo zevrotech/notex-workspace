@@ -4,9 +4,11 @@ const { pool } = require('../config/db');
 const { upload } = require('../config/upload');
 const { requireAuth } = require('../middleware/auth');
 
-function safesafesafesafesafeFileToDataUrl
+const router = express.Router();
 
-(file) {
+router.use(requireAuth);
+
+function convertImageToDataUrl(file) {
     if (!file) return '';
     if (file.buffer) {
         return `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
@@ -18,10 +20,6 @@ function safesafesafesafesafeFileToDataUrl
     }
     return '';
 }
-
-const router = express.Router();
-
-router.use(requireAuth);
 
 function parseJsonSafe(val, fallback) {
     if (val === undefined || val === null || val === '') return fallback;
@@ -71,9 +69,7 @@ router.post('/notes', upload.single('image'), async (req, res) => {
         const parsedChecklist = parseJsonSafe(checklist, []);
         const cleanTags = normalizeTags(tags);
         const reminderTs = parseTimestamp(reminder_at);
-        const image_url = safesafesafesafeFileToDataUrl
-
-(req.file);
+        const image_url = convertImageToDataUrl(req.file);
 
         if (!cleanTitle) return res.status(400).json({ error: 'Title cannot be empty.' });
         if (note_type === 'checklist' && parsedChecklist.length === 0) {
@@ -161,9 +157,8 @@ router.put('/notes/:id', upload.single('image'), async (req, res) => {
         const parsedChecklist = parseJsonSafe(checklist, []);
         const cleanTags = normalizeTags(tags);
         const reminderTs = parseTimestamp(reminder_at);
-        const image_url = req.file ? safesafesafesafeFileToDataUrl
+        const image_url = req.file ? convertImageToDataUrl(req.file) : existing_image || '';
 
-(req.file) : existing_image || '';
         if (!cleanTitle) return res.status(400).json({ error: 'Title is required.' });
         if (note_type === 'checklist' && parsedChecklist.length === 0) {
             return res.status(400).json({ error: 'Checklist cannot be empty.' });
@@ -373,6 +368,7 @@ router.patch('/notes/:id/checklist', async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
+
 // PERMANENT DELETE
 router.delete('/notes/:id', async (req, res) => {
     try {
@@ -415,6 +411,7 @@ router.post('/scratchpad', async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
+
 // CLEAR OR SNOOZE TASK REMINDER
 router.patch('/tasks/:id/reminder', async (req, res) => {
     try {
@@ -440,9 +437,9 @@ router.get('/reminders', async (req, res) => {
     try {
         const user = req.user;
         const now = new Date();
-        
+
         const query = `
-            SELECT 
+            SELECT
                 t.id,
                 t.title,
                 t.reminder_at,
@@ -450,13 +447,13 @@ router.get('/reminders', async (req, res) => {
                 n.id as note_id
             FROM tasks t
             LEFT JOIN notes n ON t.note_id = n.id
-            WHERE t.user_id = $1 
-            AND t.reminder_at IS NOT NULL 
+            WHERE t.user_id = $1
+            AND t.reminder_at IS NOT NULL
             AND t.reminder_at <= $2
             AND t.completed = false
             ORDER BY t.reminder_at ASC
         `;
-        
+
         const result = await pool.query(query, [user.id, now]);
         res.json(result.rows);
     } catch (err) {
@@ -509,25 +506,25 @@ router.get('/tasks', async (req, res) => {
         const user = req.user;
         const { completed, overdue } = req.query;
         const now = new Date();
-        
+
         let query = 'SELECT * FROM tasks WHERE user_id = $1';
         const params = [user.id];
         let paramCount = 2;
-        
+
         if (completed !== undefined) {
             query += ` AND completed = $${paramCount}`;
             params.push(completed === 'true');
             paramCount++;
         }
-        
+
         if (overdue) {
             query += ` AND reminder_at IS NOT NULL AND reminder_at <= $${paramCount}`;
             params.push(now);
             paramCount++;
         }
-        
+
         query += ' ORDER BY created_at DESC';
-        
+
         const result = await pool.query(query, params);
         res.json(result.rows);
     } catch (err) {
