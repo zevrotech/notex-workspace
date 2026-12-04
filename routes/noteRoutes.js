@@ -1,7 +1,23 @@
 const express = require('express');
+const fs = require('fs');
 const { pool } = require('../config/db');
-const { upload, fileToDataUrl } = require('../config/upload');
+const { upload } = require('../config/upload');
 const { requireAuth } = require('../middleware/auth');
+
+function safesafesafesafesafeFileToDataUrl
+
+(file) {
+    if (!file) return '';
+    if (file.buffer) {
+        return `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+    }
+    if (file.path && fs.existsSync(file.path)) {
+        const buf = fs.readFileSync(file.path);
+        try { fs.unlinkSync(file.path); } catch {}
+        return `data:${file.mimetype};base64,${buf.toString('base64')}`;
+    }
+    return '';
+}
 
 const router = express.Router();
 
@@ -55,7 +71,9 @@ router.post('/notes', upload.single('image'), async (req, res) => {
         const parsedChecklist = parseJsonSafe(checklist, []);
         const cleanTags = normalizeTags(tags);
         const reminderTs = parseTimestamp(reminder_at);
-        const image_url = fileToDataUrl(req.file);
+        const image_url = safesafesafesafeFileToDataUrl
+
+(req.file);
 
         if (!cleanTitle) return res.status(400).json({ error: 'Title cannot be empty.' });
         if (note_type === 'checklist' && parsedChecklist.length === 0) {
@@ -143,7 +161,9 @@ router.put('/notes/:id', upload.single('image'), async (req, res) => {
         const parsedChecklist = parseJsonSafe(checklist, []);
         const cleanTags = normalizeTags(tags);
         const reminderTs = parseTimestamp(reminder_at);
-        const image_url = req.file ? fileToDataUrl(req.file) : existing_image || '';
+        const image_url = req.file ? safesafesafesafeFileToDataUrl
+
+(req.file) : existing_image || '';
         if (!cleanTitle) return res.status(400).json({ error: 'Title is required.' });
         if (note_type === 'checklist' && parsedChecklist.length === 0) {
             return res.status(400).json({ error: 'Checklist cannot be empty.' });

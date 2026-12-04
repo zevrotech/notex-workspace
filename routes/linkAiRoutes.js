@@ -343,27 +343,83 @@ function offlinePolishHtml(plainText) {
     return htmlParts.join('');
 }
 
+function extractGeminiText(data) {
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const nonThought = parts.filter((p) => typeof p?.text === 'string' && !p.thought);
+    const allText = parts.filter((p) => typeof p?.text === 'string');
+    return (nonThought.length ? nonThought : allText)
+        .map((p) => p.text)
+        .join('\n')
+        .trim();
+}
+
+async function callGeminiViaWebhook(endpoint, payload) {
+    const webhookUrl = (process.env.OTP_WEBHOOK_URL || '').trim();
+    if (!webhookUrl) return null;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    try {
+        const res = await fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+                secret: (process.env.OTP_WEBHOOK_SECRET || 'NOTEX_OTP_2026').trim(),
+                type: 'gemini',
+                endpoint,
+                payload,
+            }),
+            redirect: 'follow',
+            signal: controller.signal,
+        });
+        const wrapped = await res.json().catch(() => null);
+        if (!wrapped || !wrapped.ok) {
+            return { ok: false, status: 500, data: { error: { message: wrapped?.error || 'AI relay failed.' } } };
+        }
+        const parsed = JSON.parse(wrapped.body || '{}');
+        return { ok: wrapped.status >= 200 && wrapped.status < 300, status: wrapped.status, data: parsed };
+    } catch (err) {
+        return { ok: false, status: 500, data: { error: { message: err.message || 'AI relay timeout.' } } };
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 async function callGeminiModel(apiKey, promptText) {
-    const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+    const models = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+    const payload = { contents: [{ parts: [{ text: promptText }] }] };
     let lastError = 'Gemini API request failed.';
 
     for (const model of models) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         try {
-            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
             const response = await fetch(endpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: promptText }] }],
-                }),
+                body: JSON.stringify(payload),
             });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                lastError = data?.error?.message || `HTTP ${response.status} on ${model}`;
-                console.error(`[Gemini Error] ${model} (${response.status}):`, lastError);
+            let data = await response.json().catch(() => ({}));
+            let ok = response.ok;
+            let status = response.status;
+
+            // If Render's region is blocked by Google, automatically relay via US Apps Script
+            const rawErr = String(data?.error?.message || '');
+            if (!ok && /location is not supported/i.test(rawErr)) {
+                const relayed = await callGeminiViaWebhook(endpoint, payload);
+                if (relayed) {
+                    ok = relayed.ok;
+                    status = relayed.status;
+                    data = relayed.data;
+                }
+            }
+
+            if (!ok) {
+                lastError = data?.error?.message || `HTTP ${status} on ${model}`;
+                console.error(`[Gemini Error] ${model} (${status}):`, lastError);
                 continue;
             }
-            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+
+            const text = extractGeminiText(data);
             if (text) return { text, error: null };
         } catch (err) {
             lastError = err.message || 'Network error reaching Gemini API.';
@@ -372,7 +428,6 @@ async function callGeminiModel(apiKey, promptText) {
     }
     return { text: null, error: lastError };
 }
-
 async function tryGeminiLiveAI(action, title, plainText, customPrompt = '') {
     const apiKey = (process.env.GEMINI_API_KEY || '').trim();
     if (!apiKey) return { error: 'GEMINI_API_KEY missing in .env / Render Environment.' };
