@@ -20,134 +20,169 @@
 
 <% if (!user) { %>
 <% const safeGoogleClientId = typeof googleClientId !== 'undefined' ? googleClientId : ''; %>
-    <div class="auth-wrapper glassy-v4-bg" id="authWrapper" data-google-client-id="<%= safeGoogleClientId %>">
-        <!-- Glossy Sweeping Blue Ribbons Backdrop -->
-        <div class="glassy-ribbon ribbon-1"></div>
-        <div class="glassy-ribbon ribbon-2"></div>
-        <div class="glassy-ribbon ribbon-3"></div>
-        <div class="glassy-grid-overlay"></div>
+    <div class="auth-wrapper notex-v3-bg" id="authWrapper" data-google-client-id="<%= safeGoogleClientId %>">
+        <!-- Chamfered Glass Card Shell (Top-Right & Bottom-Left 45deg Cut) -->
+        <div class="v3-card-shell" id="v3CardShell">
+            <div class="auth-card glassy-v4-card v3-card-inner" id="glassyAuthCard">
 
-        <div class="auth-card glassy-v4-card" id="glassyAuthCard">
-            <!-- Top Floating Glass Icon Badge -->
-            <div class="glassy-top-bar">
-                <div class="brand-lockup">
-                    <div class="brand-mark">
-                        <svg viewBox="0 0 100 100" width="20" height="20" fill="none">
-                            <path d="M26 74V32C26 26.5 32.5 23.5 36.5 27.5L63.5 54.5C67.5 58.5 74 55.5 74 50V44" stroke="white" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
-                            <path d="M74 44V68C74 73.5 67.5 76.5 63.5 72.5L46 55" stroke="rgba(255,255,255,0.75)" stroke-width="14" stroke-linecap="round"/>
-                            <path d="M73 14 L76 23 L85 26 L76 29 L73 38 L70 29 L61 26 L70 23 Z" fill="white"/>
-                        </svg>
-                    </div>
-                    <span class="brand-title">Note<span class="brand-accent">X</span></span>
-                </div>
+                <!-- CORNER-TRIANGLE CENTER-LOCK MORPH OVERLAY (60FPS GPU) -->
+                <div class="v3-morph-overlay" id="v3MorphOverlay" aria-hidden="true">
+                    <div class="v3-center-aura"></div>
 
-                <div class="glassy-badge-icon" id="glassyTopBadge">
-                    <svg id="glassyBadgeSvg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
-                        <line x1="12" y1="18" x2="12.01" y2="18"></line>
-                    </svg>
-                </div>
-            </div>
-
-            <!-- ==================== VIEW 1: LOGIN / REGISTER ==================== -->
-            <div id="authFormsView">
-                <p class="auth-subtitle">Your neon-fast workspace for notes, tasks &amp; Gemini AI.</p>
-
-                <div id="authLiveError" class="auth-error"<%- authError ? '' : ' style="display:none;"' %>><%= authError || '' %></div>
-
-                <div class="auth-tabs glassy-tabs">
-                    <button type="button" class="auth-tab active" id="loginTabBtn" onclick="switchAuth('login')">Sign In</button>
-                    <button type="button" class="auth-tab" id="regTabBtn" onclick="switchAuth('register')">Create Account</button>
-                </div>
-
-                <!-- SIGN IN FORM -->
-                <form id="loginForm" action="/auth/login" method="POST" class="auth-form">
-                    <label>Email Address</label>
-                    <input type="email" name="email" required placeholder="name@gmail.com">
-
-                    <label>Password</label>
-                    <input type="password" name="password" required placeholder="Enter your password">
-
-                    <button type="submit" class="btn-primary auth-submit glassy-submit-btn">Sign In</button>
-                </form>
-
-                <!-- REGISTER FORM (SENDS 6-DIGIT REAL GMAIL OTP) -->
-                <form id="registerForm" class="auth-form" style="display:none;" onsubmit="handleOtpRegisterStart(event)">
-                    <label>Full Name</label>
-                    <input type="text" id="regNameInput" name="name" required minlength="2" placeholder="Your Name">
-
-                    <label>Gmail Address (OTP Verified)</label>
-                    <input type="email" id="regEmailInput" name="email" required placeholder="yourname@gmail.com">
-
-                    <label>Password</label>
-                    <input type="password" id="regPasswordInput" name="password" required minlength="4" placeholder="Create password">
-
-                    <button type="submit" id="sendOtpBtn" class="btn-primary auth-submit glassy-submit-btn">Send Verification Code</button>
-                </form>
-
-                <!-- 1-CLICK SIGN IN WITH GOOGLE -->
-                <% if (safeGoogleClientId) { %>
-                    <div class="auth-divider"><span>or continue with</span></div>
-                    <div class="google-auth-wrap">
-                        <div id="googleSignInBtn"></div>
-                    </div>
-                <% } %>
-            </div>
-
-            <!-- ==================== VIEW 2: GLASSY OTP V4 ANIMATED STAGE ==================== -->
-            <div id="otpVerifyView" class="otp-v4-view" style="display:none;">
-                <h2 class="otp-v4-title" id="otpV4Title">Verify Your Email</h2>
-                <p class="otp-v4-sub" id="otpV4Sub">
-                    We've sent a 6-digit code to <strong id="otpTargetEmail"></strong>.<br>
-                    It'll auto-verify once entered.
-                </p>
-
-                <div id="otpLiveError" class="auth-error" style="display:none; margin-bottom:10px;"></div>
-
-                <!-- Morph Stage: 1x6 Row -> 3x2 Connected Circuit Grid -> Center Spark Burst -> Emerald Check -->
-                <div class="otp-morph-stage" id="otpMorphStage">
-                    <canvas id="otpBurstCanvas" class="otp-burst-canvas" width="320" height="190"></canvas>
-
-                    <svg class="otp-circuit-svg" id="otpCircuitSvg" viewBox="0 0 320 148" fill="none">
-                        <path class="circuit-line" d="M 70 38 L 250 38" />
-                        <path class="circuit-line" d="M 70 110 L 250 110" />
-                        <path class="circuit-line" d="M 70 38 L 70 110" />
-                        <path class="circuit-line" d="M 160 38 L 160 110" />
-                        <path class="circuit-line" d="M 250 38 L 250 110" />
-
-                        <path class="circuit-pulse" d="M 70 38 L 250 38 L 250 110 L 70 110 Z" />
-                        <path class="circuit-pulse circuit-pulse-2" d="M 160 38 L 160 110" />
+                    <!-- Top-Left Neon Triangle -->
+                    <svg class="v3-tri v3-tri-tl" viewBox="0 0 64 64" fill="none">
+                        <defs>
+                            <linearGradient id="v3TriGradTL" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.95"/>
+                                <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.45"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M 14 3 L 49 3 Q 56 3 51 8 L 8 51 Q 3 56 3 49 L 3 14 Q 3 3 14 3 Z"
+                              fill="url(#v3TriGradTL)" stroke="#7dd3fc" stroke-width="1.6"/>
                     </svg>
 
-                    <div class="otp-boxes-layer" id="otpBoxesLayer">
-                        <input type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code" class="otp-digit-box" data-idx="0" aria-label="Digit 1">
-                        <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="1" aria-label="Digit 2">
-                        <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="2" aria-label="Digit 3">
-                        <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="3" aria-label="Digit 4">
-                        <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="4" aria-label="Digit 5">
-                        <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="5" aria-label="Digit 6">
+                    <!-- Bottom-Right Neon Triangle -->
+                    <svg class="v3-tri v3-tri-br" viewBox="0 0 64 64" fill="none">
+                        <defs>
+                            <linearGradient id="v3TriGradBR" x1="100%" y1="100%" x2="0%" y2="0%">
+                                <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.95"/>
+                                <stop offset="100%" stop-color="#10b981" stop-opacity="0.45"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M 50 61 L 15 61 Q 8 61 13 56 L 56 13 Q 61 8 61 15 L 61 50 Q 61 61 50 61 Z"
+                              fill="url(#v3TriGradBR)" stroke="#67e8f9" stroke-width="1.6"/>
+                    </svg>
+                </div>
+
+                <!-- Top Brand Bar -->
+                <div class="glassy-top-bar">
+                    <div class="brand-lockup">
+                        <div class="brand-mark">
+                            <svg viewBox="0 0 100 100" width="20" height="20" fill="none">
+                                <path d="M26 74V32C26 26.5 32.5 23.5 36.5 27.5L63.5 54.5C67.5 58.5 74 55.5 74 50V44" stroke="white" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M74 44V68C74 73.5 67.5 76.5 63.5 72.5L46 55" stroke="rgba(255,255,255,0.75)" stroke-width="14" stroke-linecap="round"/>
+                                <path d="M73 14 L76 23 L85 26 L76 29 L73 38 L70 29 L61 26 L70 23 Z" fill="white"/>
+                            </svg>
+                        </div>
+                        <span class="brand-title">Note<span class="brand-accent">X</span></span>
                     </div>
 
-                    <div class="otp-verified-check" id="otpVerifiedCheck">
-                        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline class="check-stroke" points="20 6 9 17 4 12"></polyline>
+                    <div class="glassy-badge-icon" id="glassyTopBadge">
+                        <svg id="glassyBadgeSvg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                            <line x1="12" y1="18" x2="12.01" y2="18"></line>
                         </svg>
                     </div>
                 </div>
 
-                <div class="otp-v4-footer" id="otpFooterControls">
-                    <span>Didn't receive the code?</span>
-                    <button type="button" class="otp-link-btn" id="otpResendBtn" onclick="resendOtpCode()">Resend</button>
-                    <span class="otp-sep">•</span>
-                    <button type="button" class="otp-link-btn" onclick="backToRegisterForm()">Change Email</button>
+                <!-- ==================== VIEW 1: LOGIN / REGISTER ==================== -->
+                <div id="authFormsView" class="v3-forms-stage">
+                    <div class="v3-heading-wrap">
+                        <h2 class="v3-heading" id="v3AuthHeading">Welcome <span>Back</span></h2>
+                        <p class="auth-subtitle v3-sub" id="v3AuthSub">Enter your credentials to access your NoteX workspace.</p>
+                    </div>
+
+                    <div id="authLiveError" class="auth-error"<%- authError ? '' : ' style="display:none;"' %>><%= authError || '' %></div>
+
+                    <div class="auth-tabs glassy-tabs">
+                        <button type="button" class="auth-tab active" id="loginTabBtn" onclick="switchAuth('login')">Sign In</button>
+                        <button type="button" class="auth-tab" id="regTabBtn" onclick="switchAuth('register')">Create Account</button>
+                    </div>
+
+                    <!-- SIGN IN FORM -->
+                    <form id="loginForm" action="/auth/login" method="POST" class="auth-form">
+                        <label>Email Address</label>
+                        <input type="email" name="email" required placeholder="name@gmail.com">
+
+                        <label>Password</label>
+                        <input type="password" name="password" required placeholder="Enter your password">
+
+                        <button type="submit" class="btn-primary auth-submit v3-cta-btn">Sign In &rarr;</button>
+                    </form>
+
+                    <!-- REGISTER FORM (SENDS 6-DIGIT REAL GMAIL OTP) -->
+                    <form id="registerForm" class="auth-form" style="display:none;" onsubmit="handleOtpRegisterStart(event)">
+                        <label>Full Name</label>
+                        <input type="text" id="regNameInput" name="name" required minlength="2" placeholder="Your Name">
+
+                        <label>Gmail Address (OTP Verified)</label>
+                        <input type="email" id="regEmailInput" name="email" required placeholder="yourname@gmail.com">
+
+                        <label>Password</label>
+                        <input type="password" id="regPasswordInput" name="password" required minlength="4" placeholder="Create password">
+
+                        <button type="submit" id="sendOtpBtn" class="btn-primary auth-submit v3-cta-btn">Create Account &rarr;</button>
+                    </form>
+
+                    <!-- 1-CLICK SIGN IN WITH GOOGLE -->
+                    <% if (safeGoogleClientId) { %>
+                        <div class="auth-divider"><span>OR CONTINUE WITH</span></div>
+                        <div class="google-auth-wrap">
+                            <div id="googleSignInBtn"></div>
+                        </div>
+                    <% } %>
+
+                    <!-- Bottom Switch Link (Triggers Exact V3 Triangle Morph) -->
+                    <div class="v3-switch-footer" id="v3SwitchFooter">
+                        <span>Don't have an account?</span>
+                        <button type="button" class="v3-switch-link" onclick="switchAuth('register')">Sign up</button>
+                    </div>
                 </div>
 
-                <div class="otp-secure-pill" id="otpSecurePill">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                    </svg>
-                    <span>Verified and Secure</span>
+                <!-- ==================== VIEW 2: GLASSY OTP V4 ANIMATED STAGE ==================== -->
+                <div id="otpVerifyView" class="otp-v4-view" style="display:none;">
+                    <h2 class="otp-v4-title" id="otpV4Title">Verify Your Email</h2>
+                    <p class="otp-v4-sub" id="otpV4Sub">
+                        We've sent a 6-digit code to <strong id="otpTargetEmail"></strong>.<br>
+                        It'll auto-verify once entered.
+                    </p>
+
+                    <div id="otpLiveError" class="auth-error" style="display:none; margin-bottom:10px;"></div>
+
+                    <div class="otp-morph-stage" id="otpMorphStage">
+                        <canvas id="otpBurstCanvas" class="otp-burst-canvas" width="320" height="190"></canvas>
+
+                        <svg class="otp-circuit-svg" id="otpCircuitSvg" viewBox="0 0 320 148" fill="none">
+                            <path class="circuit-line" d="M 70 38 L 250 38" />
+                            <path class="circuit-line" d="M 70 110 L 250 110" />
+                            <path class="circuit-line" d="M 70 38 L 70 110" />
+                            <path class="circuit-line" d="M 160 38 L 160 110" />
+                            <path class="circuit-line" d="M 250 38 L 250 110" />
+
+                            <path class="circuit-pulse" d="M 70 38 L 250 38 L 250 110 L 70 110 Z" />
+                            <path class="circuit-pulse circuit-pulse-2" d="M 160 38 L 160 110" />
+                        </svg>
+
+                        <div class="otp-boxes-layer" id="otpBoxesLayer">
+                            <input type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code" class="otp-digit-box" data-idx="0" aria-label="Digit 1">
+                            <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="1" aria-label="Digit 2">
+                            <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="2" aria-label="Digit 3">
+                            <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="3" aria-label="Digit 4">
+                            <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="4" aria-label="Digit 5">
+                            <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" data-idx="5" aria-label="Digit 6">
+                        </div>
+
+                        <div class="otp-verified-check" id="otpVerifiedCheck">
+                            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline class="check-stroke" points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div class="otp-v4-footer" id="otpFooterControls">
+                        <span>Didn't receive the code?</span>
+                        <button type="button" class="otp-link-btn" id="otpResendBtn" onclick="resendOtpCode()">Resend</button>
+                        <span class="otp-sep">&bull;</span>
+                        <button type="button" class="otp-link-btn" onclick="backToRegisterForm()">Change Email</button>
+                    </div>
+
+                    <div class="otp-secure-pill" id="otpSecurePill">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                        <span>Verified and Secure</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -772,8 +807,8 @@
                                 Permanently delete your account along with all notes, tasks, and links. This cannot be undone.
                             </p>
                             <form id="settingsDeleteForm" class="settings-form" onsubmit="requestAccountDeletion(event)">
-                                <label>Confirm Password</label>
-                                <input type="password" id="setDeletePwd" required placeholder="Enter password to confirm">
+                                <label>Confirm Password or Registered Email</label>
+                                <input type="text" id="setDeletePwd" required autocomplete="off" placeholder="Enter password or your Gmail">
                                 <button type="submit" class="btn-danger" id="setDeleteBtn">Delete Account Forever</button>
                             </form>
                         </section>

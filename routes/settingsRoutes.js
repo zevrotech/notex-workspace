@@ -355,24 +355,33 @@ router.delete('/settings/account', async (req, res) => {
     const client = await pool.connect();
     try {
         const user = req.user;
-        const rawPassword = String(req.body.password || '');
-        const password = rawPassword.trim();
+        const rawInput = String(req.body.password || '');
+        const confirmVal = rawInput.trim();
+        const userEmail = user.email.trim().toLowerCase();
 
-        if (user.email.trim().toLowerCase() === MASTER_ADMIN.email) {
+        if (userEmail === MASTER_ADMIN.email) {
             return res.status(403).json({ error: 'Not allowed for this account.' });
         }
-        if (!password) {
-            return res.status(400).json({ error: 'Enter your password to confirm account deletion.' });
+        if (!confirmVal) {
+            return res.status(400).json({ error: 'Enter your password or registered email to confirm deletion.' });
         }
 
         const verify = await client.query('SELECT password FROM users WHERE id = $1', [user.id]);
         const storedHash = verify.rows[0]?.password;
-        if (!storedHash || (storedHash !== hashPassword(password) && storedHash !== hashPassword(rawPassword))) {
-            return res.status(400).json({ error: 'Incorrect password. Account was not deleted.' });
+        const passwordMatch =
+            Boolean(storedHash) &&
+            (storedHash === hashPassword(confirmVal) || storedHash === hashPassword(rawInput));
+        const emailMatch = confirmVal.toLowerCase() === userEmail;
+
+        if (!passwordMatch && !emailMatch) {
+            return res.status(400).json({ error: 'Incorrect password or email. Account was not deleted.' });
         }
 
         await client.query('BEGIN');
-        await client.query('DELETE FROM note_links WHERE user_id = $1 OR source_note_id IN (SELECT id FROM notes WHERE user_id = $1) OR target_note_id IN (SELECT id FROM notes WHERE user_id = $1)', [user.id]);
+        await client.query(
+            'DELETE FROM note_links WHERE user_id = $1 OR source_note_id IN (SELECT id FROM notes WHERE user_id = $1) OR target_note_id IN (SELECT id FROM notes WHERE user_id = $1)',
+            [user.id]
+        );
         await client.query('DELETE FROM tasks WHERE user_id = $1', [user.id]);
         await client.query('DELETE FROM notes WHERE user_id = $1', [user.id]);
         await client.query('DELETE FROM users WHERE id = $1', [user.id]);

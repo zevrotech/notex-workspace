@@ -4187,130 +4187,776 @@ window.addEventListener('DOMContentLoaded', () => {
     initGoogleSignInButton();
 });
 // =========================================================
-// PHASE 13: ON-CARD 3D TILT, TAB FLIP & ANIMATED SIGN-IN
+// FINAL CLEAN PATCH: V3 TRIANGLE MORPH, SIGN-IN, AI & FIXES
 // =========================================================
-
-function initGlassyCardMotion() {
-    const card = document.getElementById('glassyAuthCard');
-    if (!card) return;
-
-    card.addEventListener('mousemove', (e) => {
-        const rect = card.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        const px = (x / rect.width) * 100;
-        const py = (y / rect.height) * 100;
-        const ry = ((x - rect.width / 2) / (rect.width / 2)) * 5.5;
-        const rx = -((y - rect.height / 2) / (rect.height / 2)) * 5.5;
-
-        card.style.setProperty('--mx', `${px.toFixed(1)}%`);
-        card.style.setProperty('--my', `${py.toFixed(1)}%`);
-        card.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
-        card.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
+(function () {
+    // 1. Remove old Accent / Privacy overrides
+    document.body.classList.remove('privacy-blur');
+    localStorage.removeItem('notex_privacy');
+    localStorage.removeItem('notex_accent');
+    ['--accent', '--accent-2', '--btn-grad', '--tag-bg', '--tag-text', '--border-strong', '--neon-glow'].forEach((v) => {
+        document.documentElement.style.removeProperty(v);
+        document.body.style.removeProperty(v);
     });
 
-    card.addEventListener('mouseleave', () => {
-        card.style.setProperty('--rx', '0deg');
-        card.style.setProperty('--ry', '0deg');
-    });
-}
+    window.applyAccentColor = function () {};
+    window.pickAccentColor = function () {};
+    window.applyPrivacyMode = function () {
+        document.body.classList.remove('privacy-blur');
+    };
+    window.switchEditorMode = function () {
+        editorMode = 'rich';
+    };
 
-function triggerCardShake() {
-    const card = document.getElementById('glassyAuthCard');
-    if (!card) return;
-    card.classList.remove('card-shake');
-    void card.offsetWidth;
-    card.classList.add('card-shake');
-    setTimeout(() => card.classList.remove('card-shake'), 460);
-}
-
-// Upgrade switchAuth to play 3D Card Flip animation
-const _p12SwitchAuth = switchAuth;
-switchAuth = function (mode) {
-    const card = document.getElementById('glassyAuthCard');
-    setAuthErrorMsg('', 'authLiveError');
-    if (card) {
-        card.classList.remove('card-flipping');
-        void card.offsetWidth;
-        card.classList.add('card-flipping');
-        setTimeout(() => card.classList.remove('card-flipping'), 480);
-    }
-    _p12SwitchAuth(mode);
-};
-
-// Upgrade Register OTP Start with On-Card Hyper-Scan Beam & Error Shake
-const _p11OtpStart = handleOtpRegisterStart;
-handleOtpRegisterStart = async function (e) {
-    const card = document.getElementById('glassyAuthCard');
-    if (card) card.classList.add('card-scanning');
-    await _p11OtpStart(e);
-    if (card) card.classList.remove('card-scanning');
-    const errEl = document.getElementById('authLiveError');
-    if (errEl && errEl.style.display !== 'none' && errEl.innerText.trim()) {
-        triggerCardShake();
-    }
-};
-
-// Animated Sign-In Directly Inside Card (No Harsh Reload + Emerald Verified Burst)
-function initAnimatedSignInForm() {
-    const loginForm = document.getElementById('loginForm');
-    if (!loginForm) return;
-
-    loginForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        setAuthErrorMsg('', 'authLiveError');
-
-        const email = (loginForm.querySelector('input[name="email"]')?.value || '').trim();
-        const password = (loginForm.querySelector('input[name="password"]')?.value || '').trim();
-        const submitBtn = loginForm.querySelector('button[type="submit"]');
-        const card = document.getElementById('glassyAuthCard');
-
-        if (card) card.classList.add('card-scanning');
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.innerText = 'Authenticating...';
-        }
-
-        try {
-            const res = await fetch('/auth/login', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'fetch',
-                },
-                body: JSON.stringify({ email, password }),
+    // 2. Working Clear Formatting Button
+    window.cleanEditorFormatting = function () {
+        if (!quill) return;
+        const range = quill.getSelection();
+        if (range && range.length > 0) {
+            quill.removeFormat(range.index, range.length, 'user');
+            quill.formatLine(range.index, range.length, {
+                header: false,
+                list: false,
+                blockquote: false,
+                'code-block': false,
             });
+            showToast('Selected formatting cleared ✓', 'info');
+        } else {
+            const plain = quill.getText();
+            if (!plain.trim()) return;
+            quill.setText(plain, 'user');
+            showToast('All formatting cleared ✓', 'info');
+        }
+        updateEditorMetrics();
+        scheduleAutosave();
+    };
+
+    // 3. Working Analytics Refresh
+    window.loadAnalyticsDashboard = async function (fromUserClick = false) {
+        const btn = document.getElementById('anRefreshBtn');
+        if (btn && fromUserClick) {
+            btn.disabled = true;
+            btn.innerText = 'Refreshing...';
+        }
+        try {
+            const res = await fetch(`/api/analytics?t=${Date.now()}`, { cache: 'no-store' });
+            if (!res.ok) throw new Error();
             const data = await res.json();
-            if (!res.ok) {
-                if (card) card.classList.remove('card-scanning');
-                setAuthErrorMsg(data.error || 'Invalid email or password.', 'authLiveError');
-                triggerCardShake();
+            const s = data.summary || {};
+
+            const setTxt = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.innerText = val;
+            };
+
+            setTxt('anActiveNotes', s.activeNotes ?? 0);
+            setTxt('anNoteSplit', `${s.richNotes ?? 0} Rich • ${s.checklistNotes ?? 0} Checklists`);
+            setTxt('anTotalWords', (s.totalWords ?? 0).toLocaleString());
+            setTxt('anArchiveTrash', `${s.archivedNotes ?? 0} Archived • ${s.trashedNotes ?? 0} Trash`);
+            setTxt('anTotalLinks', s.totalLinks ?? 0);
+            setTxt('anFavCount', `${s.favoriteNotes ?? 0} Favorites`);
+            setTxt('anCompletionRate', `${s.completionRate ?? 0}%`);
+            setTxt('anTotalTasksSub', `${s.totalTasks ?? 0} Total Tasks`);
+
+            const cats = data.categories || {};
+            renderHorizontalBars('anCategoryBars', [
+                { label: 'Work', count: cats.Work || 0 },
+                { label: 'Dev', count: cats.Dev || 0, fillClass: 'fill-emerald' },
+                { label: 'Personal', count: cats.Personal || 0, fillClass: 'fill-amber' },
+            ]);
+
+            const ts = data.taskStatus || {};
+            renderHorizontalBars('anTaskStatusBars', [
+                { label: 'To Do', count: ts.todo || 0 },
+                { label: 'In Progress', count: ts.in_progress || 0, fillClass: 'fill-amber' },
+                { label: 'Completed', count: ts.completed || 0, fillClass: 'fill-emerald' },
+            ]);
+
+            const tp = data.taskPriority || {};
+            renderHorizontalBars('anTaskPriorityBars', [
+                { label: 'High Priority', count: tp.high || 0, fillClass: 'fill-danger' },
+                { label: 'Medium Priority', count: tp.medium || 0, fillClass: 'fill-amber' },
+                { label: 'Low Priority', count: tp.low || 0, fillClass: 'fill-emerald' },
+            ]);
+
+            render7DayActivity(data.activity7d || []);
+            if (fromUserClick) showToast('Analytics refreshed ✓', 'success');
+        } catch {
+            showToast('Could not load analytics data.', 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerText = '↻ Refresh';
+            }
+        }
+    };
+
+    // 4. Clean Settings & Admin Manage Users
+    window.loadAdminUsers = async function (showFeedback = false) {
+        const box = document.getElementById('adminUsersList');
+        if (!box) return;
+        try {
+            const res = await fetch(`/api/admin/users?t=${Date.now()}`, { cache: 'no-store' });
+            if (!res.ok) throw new Error();
+            const users = await res.json();
+
+            if (!users.length) {
+                box.innerHTML = '<p class="settings-hint">No other user accounts registered yet.</p>';
+                if (showFeedback) showToast('Users list updated ✓', 'info');
                 return;
             }
 
-            if (card) card.classList.remove('card-scanning');
-            document.getElementById('authFormsView').style.display = 'none';
-            document.getElementById('otpVerifyView').style.display = 'block';
-            document.getElementById('otpBoxesLayer').style.display = 'none';
-            document.getElementById('otpCircuitSvg').style.display = 'none';
-            playVerifiedSuccessAnimation(
-                `Welcome back, <strong>${escapeHtml(data.name || 'User')}</strong>.<br>Opening your NoteX workspace...`
-            );
+            box.innerHTML = users
+                .map(
+                    (u) => `
+                    <div class="admin-user-row" data-admin-user-id="${u.id}">
+                        <div class="admin-user-meta">
+                            <span class="user-avatar">${escapeHtml((u.name || 'U').charAt(0).toUpperCase())}</span>
+                            <div class="admin-user-info">
+                                <strong>${escapeHtml(u.name)}</strong>
+                                <small>${escapeHtml(u.email)}</small>
+                            </div>
+                        </div>
+                        <div class="admin-user-stats">
+                            <span class="badge-pill">${u.notes_count} Notes</span>
+                            <span class="badge-pill">${u.tasks_count} Tasks</span>
+                            <button type="button" class="btn-danger" style="padding:7px 14px; font-size:12px;" onclick="confirmDeleteUserByAdmin(${u.id}, '${escapeHtml(u.name).replace(/'/g, "\\'")}')">Delete User</button>
+                        </div>
+                    </div>
+                `
+                )
+                .join('');
+
+            if (showFeedback) showToast('Users list updated ✓', 'success');
         } catch {
-            if (card) card.classList.remove('card-scanning');
-            setAuthErrorMsg('Network error signing in. Please try again.', 'authLiveError');
-            triggerCardShake();
+            box.innerHTML = '<p class="settings-hint">Could not load users list.</p>';
+        }
+    };
+
+    window.confirmDeleteUserByAdmin = function (userId, userName) {
+        openConfirm(
+            'Delete User Permanently?',
+            `Delete "${userName}" along with all of their notes, tasks, and links? This cannot be undone.`,
+            async () => {
+                try {
+                    const res = await fetch(`/api/admin/users/${userId}`, { method: 'DELETE' });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        showToast(data.error || 'Failed to delete user.', 'error');
+                        return;
+                    }
+                    showToast(`User "${userName}" deleted permanently ✓`, 'success');
+                    setTimeout(() => window.location.reload(), 500);
+                } catch {
+                    showToast('Network error deleting user.', 'error');
+                }
+            },
+            'Delete User'
+        );
+    };
+
+    window.loadSettingsData = async function (silent = false) {
+        try {
+            const res = await fetch(`/api/settings?t=${Date.now()}`, { cache: 'no-store' });
+            if (!res.ok) return;
+            const u = await res.json();
+            settingsLoadedOnce = true;
+
+            userPrefs = {
+                theme_pref: u.theme_pref || 'dark',
+                default_category: u.default_category || 'Work',
+                notifications_enabled: u.notifications_enabled !== false,
+            };
+
+            localStorage.setItem('notex_default_cat', userPrefs.default_category);
+            applyThemePreference(userPrefs.theme_pref);
+
+            const nameInp = document.getElementById('setProfileName');
+            const emailInp = document.getElementById('setProfileEmail');
+            if (nameInp) nameInp.value = u.name || '';
+            if (emailInp) {
+                emailInp.value = u.email || '';
+                emailInp.readOnly = Boolean(u.isMasterAdmin);
+            }
+
+            const themeSel = document.getElementById('setThemePref');
+            const catSel = document.getElementById('setDefaultCat');
+            const notifChk = document.getElementById('setNotifEnabled');
+            if (themeSel) themeSel.value = userPrefs.theme_pref;
+            if (catSel) catSel.value = userPrefs.default_category;
+            if (notifChk) notifChk.checked = userPrefs.notifications_enabled;
+
+            if (document.getElementById('adminUsersList')) {
+                window.loadAdminUsers(false);
+            }
+        } catch {
+            if (!silent) showToast('Failed to load settings.', 'error');
+        }
+    };
+
+    window.savePreferencesSettings = async function (e) {
+        e.preventDefault();
+        const btn = document.getElementById('setPrefsBtn');
+        const payload = {
+            theme_pref: document.getElementById('setThemePref')?.value || 'dark',
+            default_category: document.getElementById('setDefaultCat')?.value || 'Work',
+            notifications_enabled: Boolean(document.getElementById('setNotifEnabled')?.checked),
+        };
+
+        if (btn) {
+            btn.disabled = true;
+            btn.innerText = 'Saving...';
+        }
+        try {
+            const res = await fetch('/api/settings/preferences', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showToast(data.error || 'Could not save preferences.', 'error');
+                return;
+            }
+            userPrefs = { ...userPrefs, ...data.preferences };
+            localStorage.setItem('notex_default_cat', userPrefs.default_category);
+            applyThemePreference(userPrefs.theme_pref);
+            showToast('Preferences saved! ✓', 'success');
+        } catch {
+            showToast('Network error saving preferences.', 'error');
         } finally {
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.innerText = 'Sign In';
+            if (btn) {
+                btn.disabled = false;
+                btn.innerText = 'Save Preferences';
             }
         }
-    });
-}
+    };
 
-window.addEventListener('DOMContentLoaded', () => {
-    initGlassyCardMotion();
-    initAnimatedSignInForm();
-});
+    // 5. Strict Permanent Note Delete
+    window.requestPermanentDelete = function (btn) {
+        const card = btn.closest('.card');
+        if (!card || !card.dataset.id) {
+            showToast('Invalid note ID. Refresh page and try again.', 'error');
+            return;
+        }
+        const noteId = card.dataset.id;
+        const title = card.querySelector('.title')?.innerText || 'this note';
+        openConfirm(
+            'Delete Forever?',
+            `Permanently delete "${title}"? This cannot be undone.`,
+            async () => {
+                try {
+                    const res = await fetch(`/api/notes/${noteId}`, { method: 'DELETE' });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok) {
+                        selectedNoteIds.delete(noteId);
+                        card.remove();
+                        recalculateStats();
+                        updateBulkBarUI();
+                        applyFilters();
+                        renderUpcomingReminders();
+                        renderCalendar();
+                        showToast('Note permanently deleted ✓', 'success');
+                    } else {
+                        showToast(data.error || 'Failed to delete note.', 'error');
+                    }
+                } catch {
+                    showToast('Network error deleting note.', 'error');
+                }
+            },
+            'Delete Forever'
+        );
+    };
+
+    // 6. Strict Owner-Only Live Alarms (No Old Login Rings)
+    const userId = String(document.body.dataset.userId || '').trim();
+    const bootTs = Date.now();
+    const firedKey = `notex_fired_v3_${userId || 'guest'}`;
+
+    window.getAllActiveReminders = function () {
+        const items = [];
+        const cutoff = bootTs - 60000;
+
+        document.querySelectorAll('.card').forEach((card) => {
+            if (card.dataset.trashed === 'true' || !card.dataset.reminder || !card.dataset.id) return;
+            const ownerId = String(card.dataset.owner || '').trim();
+            if (userId && ownerId && ownerId !== userId) return;
+
+            const ts = new Date(card.dataset.reminder).getTime();
+            if (Number.isNaN(ts) || ts < cutoff) return;
+
+            items.push({
+                key: `note-${card.dataset.id}-${card.dataset.reminder}`,
+                source: 'note',
+                id: card.dataset.id,
+                title: card.querySelector('.title')?.innerText || 'Untitled Note',
+                reminder_at: card.dataset.reminder,
+                ts,
+            });
+        });
+
+        (tasksList || []).forEach((task) => {
+            if (task.status === 'completed' || !task.reminder_at) return;
+            if (userId && task.user_id && String(task.user_id) !== userId) return;
+
+            const ts = new Date(task.reminder_at).getTime();
+            if (Number.isNaN(ts) || ts < cutoff) return;
+
+            items.push({
+                key: `task-${task.id}-${task.reminder_at}`,
+                source: 'task',
+                id: task.id,
+                title: task.title || 'Task',
+                reminder_at: task.reminder_at,
+                ts,
+            });
+        });
+
+        return items.sort((a, b) => a.ts - b.ts);
+    };
+
+    window.checkDueReminders = function () {
+        tickLiveCountdowns();
+        if (userPrefs.notifications_enabled === false) return;
+
+        const reminders = window.getAllActiveReminders();
+        const now = Date.now();
+        let fired = {};
+        try {
+            fired = JSON.parse(localStorage.getItem(firedKey) || '{}');
+        } catch {
+            fired = {};
+        }
+
+        let changed = false;
+        reminders.forEach((rem) => {
+            if (rem.ts <= now && !fired[rem.key]) {
+                fired[rem.key] = true;
+                changed = true;
+                triggerAlarmAlert({
+                    title: rem.title,
+                    subtitle: `${rem.source === 'task' ? 'Task' : 'Note'} Reminder • ${formatShortDateTime(rem.reminder_at)}`,
+                    source: rem.source,
+                    id: rem.id,
+                });
+                showToast(`⏰ Reminder: ${rem.title}`, 'info');
+            }
+        });
+
+        if (changed) {
+            try {
+                localStorage.setItem(firedKey, JSON.stringify(fired));
+            } catch {}
+            renderUpcomingReminders();
+        }
+    };
+
+    // 7. Auto-Contrast Note Text (Day <-> Night)
+    function getHexLuminance(colorStr) {
+        if (!colorStr) return null;
+        const s = String(colorStr).trim().toLowerCase();
+        let r, g, b;
+        if (s === 'white' || s === '#fff') return 1;
+        if (s === 'black' || s === '#000') return 0;
+        if (/^#[0-9a-f]{6}$/i.test(s)) {
+            r = parseInt(s.slice(1, 3), 16);
+            g = parseInt(s.slice(3, 5), 16);
+            b = parseInt(s.slice(5, 7), 16);
+        } else if (/^#[0-9a-f]{3}$/i.test(s)) {
+            r = parseInt(s[1] + s[1], 16);
+            g = parseInt(s[2] + s[2], 16);
+            b = parseInt(s[3] + s[3], 16);
+        } else {
+            const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+            if (!m) return null;
+            r = Number(m[1]);
+            g = Number(m[2]);
+            b = Number(m[3]);
+        }
+        return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    }
+
+    function resolveSmartTextColor(rawTxt, isDark) {
+        if (!rawTxt || !rawTxt.trim()) return '';
+        const lum = getHexLuminance(rawTxt);
+        if (lum === null) return rawTxt;
+        if (isDark && lum < 0.42) return '';
+        if (!isDark && lum > 0.62) return '';
+        return rawTxt;
+    }
+
+    function autoAdjustNoteTextColors() {
+        const isDark = document.body.classList.contains('dark');
+        document.querySelectorAll('.card').forEach((card) => {
+            const safeTxt = resolveSmartTextColor(card.dataset.txt || '', isDark);
+            card.style.setProperty('--note-txt', safeTxt || 'var(--text)');
+            card.querySelectorAll('.title, .text, .task-text, .todo-list').forEach((el) => {
+                el.style.setProperty('color', safeTxt || 'var(--text)', 'important');
+            });
+        });
+
+        const viewBox = document.getElementById('viewModalBox');
+        if (viewBox && activeViewCard) {
+            const safeTxt = resolveSmartTextColor(activeViewCard.dataset.txt || '', isDark);
+            viewBox.style.color = safeTxt || 'var(--text)';
+        }
+
+        const qEd = document.querySelector('#quillEditor .ql-editor');
+        const titleInp = document.getElementById('titleInput');
+        if (qEd) {
+            const safeEdTxt = resolveSmartTextColor(selectedTextColor || '', isDark);
+            qEd.style.color = safeEdTxt || 'var(--text)';
+            if (titleInp) titleInp.style.color = safeEdTxt || 'var(--text)';
+        }
+    }
+
+    const prevToggleDark = window.toggleDark;
+    window.toggleDark = function () {
+        prevToggleDark();
+        autoAdjustNoteTextColors();
+    };
+
+    const prevApplyThemePref = window.applyThemePreference;
+    window.applyThemePreference = function (pref) {
+        prevApplyThemePref(pref);
+        autoAdjustNoteTextColors();
+    };
+
+    const prevOpenNoteView = window.openNoteView;
+    window.openNoteView = function (card, event) {
+        prevOpenNoteView(card, event);
+        autoAdjustNoteTextColors();
+    };
+
+    const prevApplyEditorPreview = window.applyEditorPreviewColor;
+    window.applyEditorPreviewColor = function () {
+        prevApplyEditorPreview();
+        autoAdjustNoteTextColors();
+    };
+
+    // 8. Full Gemini AI Assistant (Expand, Hinglish, Q&A, Custom Ask AI)
+    async function runFullAiAssist(action, customPrompt = '') {
+        const title = (document.getElementById('titleInput')?.value || '').trim();
+        const content = getCurrentEditorTextForAi();
+
+        if (action === 'custom' && !customPrompt.trim()) {
+            return showToast('Type what you want Gemini AI to do first.', 'error');
+        }
+        if (action !== 'custom' && !title && !content) {
+            return showToast('Write a title or note content first.', 'error');
+        }
+
+        const panel = document.getElementById('aiResultPanel');
+        const titleEl = document.getElementById('aiResultTitle');
+        const engineEl = document.getElementById('aiEngineBadge');
+        const bodyEl = document.getElementById('aiResultBody');
+        const footerEl = document.getElementById('aiResultFooter');
+
+        const titlesMap = {
+            summarize: '✨ Note Summary',
+            expand: '📝 Expanded Note',
+            translate: '🇮🇳 Easy Hinglish Explanation',
+            study_qa: '🎓 Study Q&A Revision',
+            extract_tasks: '✅ Extracted Action Tasks',
+            suggest_tags: '🏷️ Suggested Tags',
+            polish: '🪄 Polished Writing',
+            custom: `✨ Gemini: ${customPrompt.slice(0, 42)}`,
+        };
+
+        panel.style.display = 'flex';
+        titleEl.innerText = titlesMap[action] || '✨ Gemini AI';
+        engineEl.innerText = 'Thinking...';
+        bodyEl.innerHTML = '<span class="conn-empty">Gemini AI is generating response...</span>';
+        footerEl.innerHTML = '';
+
+        try {
+            const res = await fetch('/api/ai/assist', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action, title, content, prompt: customPrompt }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                bodyEl.innerText = data.error || 'AI request failed.';
+                engineEl.innerText = 'Error';
+                return;
+            }
+
+            lastAiOutput = { action, data };
+            engineEl.innerText = data.engine || 'Gemini Live AI';
+            bodyEl.innerHTML = '';
+            footerEl.innerHTML = '';
+
+            if (['expand', 'translate', 'study_qa', 'custom', 'polish'].includes(action)) {
+                const cleanHtml = sanitizeHtml(data.polishedHtml || '');
+                const preview = document.createElement('div');
+                preview.className = 'rich-render ai-polish-preview';
+                preview.innerHTML = cleanHtml;
+                bodyEl.appendChild(preview);
+
+                if (document.getElementById('noteType')?.value !== 'checklist') {
+                    const appendBtn = document.createElement('button');
+                    appendBtn.type = 'button';
+                    appendBtn.className = 'btn-small';
+                    appendBtn.innerText = '+ Append to Note';
+                    appendBtn.onclick = () => {
+                        const existing = getEditorHtmlContent();
+                        setEditorHtmlContent(`${existing}<p><br></p>${cleanHtml}`);
+                        scheduleAutosave();
+                        showToast('AI content added to note! ✨', 'success');
+                    };
+
+                    const replaceBtn = document.createElement('button');
+                    replaceBtn.type = 'button';
+                    replaceBtn.className = 'btn-small secondary';
+                    replaceBtn.innerText = 'Replace Note';
+                    replaceBtn.onclick = () => {
+                        setEditorHtmlContent(cleanHtml);
+                        scheduleAutosave();
+                        showToast('Note replaced with AI output! ✓', 'success');
+                    };
+                    footerEl.append(appendBtn, replaceBtn);
+                }
+                return;
+            }
+
+            if (action === 'summarize') {
+                const bullets = Array.isArray(data.bullets) && data.bullets.length ? data.bullets : [data.summary];
+                const ul = document.createElement('ul');
+                bullets.forEach((b) => {
+                    const li = document.createElement('li');
+                    li.innerText = b;
+                    ul.appendChild(li);
+                });
+                bodyEl.appendChild(ul);
+                if (document.getElementById('noteType')?.value !== 'checklist') {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn-small';
+                    btn.innerText = '+ Insert Summary at Top';
+                    btn.onclick = insertAiSummaryToEditor;
+                    footerEl.appendChild(btn);
+                }
+            } else if (action === 'extract_tasks') {
+                const tasks = Array.isArray(data.tasks) ? data.tasks : [];
+                if (!tasks.length) {
+                    bodyEl.innerHTML = '<span class="conn-empty">No action items detected.</span>';
+                } else {
+                    tasks.forEach((t) => {
+                        const row = document.createElement('div');
+                        row.className = 'ai-task-row';
+                        row.innerHTML = `<span>☑ ${escapeHtml(t.title)}</span><span class="priority-badge p-${t.priority || 'medium'}">${escapeHtml(t.priority || 'medium')}</span>`;
+                        bodyEl.appendChild(row);
+                    });
+                    const addBtn = document.createElement('button');
+                    addBtn.type = 'button';
+                    addBtn.className = 'btn-small';
+                    addBtn.innerText = `+ Add ${tasks.length} Tasks to Board`;
+                    addBtn.onclick = () => addExtractedTasksToKanban(tasks, addBtn);
+                    footerEl.appendChild(addBtn);
+                }
+            } else if (action === 'suggest_tags') {
+                const tags = Array.isArray(data.tags) ? data.tags : [];
+                if (!tags.length) {
+                    bodyEl.innerHTML = '<span class="conn-empty">No tags suggested.</span>';
+                } else {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'conn-chips';
+                    tags.forEach((tg) => {
+                        const chip = document.createElement('button');
+                        chip.type = 'button';
+                        chip.className = 'mini-tag';
+                        chip.innerText = `#${tg}`;
+                        chip.onclick = () => applyAiSuggestedTags([tg]);
+                        wrap.appendChild(chip);
+                    });
+                    bodyEl.appendChild(wrap);
+                    const applyAll = document.createElement('button');
+                    applyAll.type = 'button';
+                    applyAll.className = 'btn-small';
+                    applyAll.innerText = '+ Apply All Tags';
+                    applyAll.onclick = () => applyAiSuggestedTags(tags);
+                    footerEl.appendChild(applyAll);
+                }
+            }
+        } catch {
+            bodyEl.innerText = 'Network error connecting to Gemini AI.';
+            engineEl.innerText = 'Error';
+        }
+    }
+
+    window.runAiAssist = function (action) {
+        return runFullAiAssist(action);
+    };
+
+    window.runCustomAiPrompt = function () {
+        const inp = document.getElementById('aiCustomPrompt');
+        const q = (inp?.value || '').trim();
+        if (!q) return showToast('Ask AI box mein apna prompt likhein.', 'error');
+        runFullAiAssist('custom', q);
+    };
+
+    // 9. Glassy V3 Corner-Triangle Morph (60FPS, Zero Lag)
+    let currentAuthMode = 'login';
+    let v3MorphRunning = false;
+
+    function updateV3AuthChrome(mode) {
+        const heading = document.getElementById('v3AuthHeading');
+        const sub = document.getElementById('v3AuthSub');
+        const footer = document.getElementById('v3SwitchFooter');
+        const loginForm = document.getElementById('loginForm');
+        const regForm = document.getElementById('registerForm');
+
+        document.getElementById('loginTabBtn')?.classList.toggle('active', mode === 'login');
+        document.getElementById('regTabBtn')?.classList.toggle('active', mode === 'register');
+        if (loginForm) loginForm.style.display = mode === 'login' ? 'flex' : 'none';
+        if (regForm) regForm.style.display = mode === 'register' ? 'flex' : 'none';
+
+        if (heading) {
+            heading.innerHTML = mode === 'login' ? 'Welcome <span>Back</span>' : 'Create <span>Account</span>';
+        }
+        if (sub) {
+            sub.innerText =
+                mode === 'login'
+                    ? 'Enter your credentials to access your NoteX workspace.'
+                    : 'Verify your Gmail with OTP to create your secure workspace.';
+        }
+        if (footer) {
+            footer.innerHTML =
+                mode === 'login'
+                    ? `<span>Don't have an account?</span> <button type="button" class="v3-switch-link" onclick="switchAuth('register')">Sign up</button>`
+                    : `<span>Already have an account?</span> <button type="button" class="v3-switch-link" onclick="switchAuth('login')">Sign in</button>`;
+        }
+    }
+
+    window.switchAuth = function (mode) {
+        if (v3MorphRunning || mode === currentAuthMode) return;
+        v3MorphRunning = true;
+        setAuthErrorMsg('', 'authLiveError');
+
+        const shell = document.getElementById('v3CardShell');
+        const formsView = document.getElementById('authFormsView');
+        const overlay = document.getElementById('v3MorphOverlay');
+
+        if (!shell || !formsView || !overlay) {
+            currentAuthMode = mode;
+            updateV3AuthChrome(mode);
+            v3MorphRunning = false;
+            return;
+        }
+
+        formsView.classList.add('v3-hidden');
+        overlay.className = 'v3-morph-overlay phase-spawn';
+
+        requestAnimationFrame(() => {
+            setTimeout(() => {
+                shell.classList.add('v3-contracted');
+                overlay.classList.add('phase-lock');
+            }, 55);
+        });
+
+        setTimeout(() => {
+            currentAuthMode = mode;
+            updateV3AuthChrome(mode);
+        }, 390);
+
+        setTimeout(() => {
+            overlay.classList.remove('phase-lock', 'phase-spawn');
+            overlay.classList.add('phase-release');
+            shell.classList.remove('v3-contracted');
+            formsView.classList.remove('v3-hidden');
+        }, 520);
+
+        setTimeout(() => {
+            overlay.className = 'v3-morph-overlay';
+            v3MorphRunning = false;
+        }, 880);
+    };
+
+    // 10. Clean Sign-In Handler (Zero False Network Errors)
+    function bindCleanV3SignIn() {
+        const oldForm = document.getElementById('loginForm');
+        if (!oldForm || oldForm.dataset.v3Bound === '1') return;
+
+        const loginForm = oldForm.cloneNode(true);
+        loginForm.dataset.v3Bound = '1';
+        oldForm.parentNode.replaceChild(loginForm, oldForm);
+
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            setAuthErrorMsg('', 'authLiveError');
+
+            const email = (loginForm.querySelector('input[name="email"]')?.value || '').trim();
+            const password = (loginForm.querySelector('input[name="password"]')?.value || '').trim();
+            const submitBtn = loginForm.querySelector('button[type="submit"]');
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerText = 'Signing in...';
+            }
+
+            try {
+                const res = await fetch('/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'fetch',
+                    },
+                    body: JSON.stringify({ email, password }),
+                });
+
+                const contentType = res.headers.get('content-type') || '';
+                if (contentType.includes('application/json')) {
+                    const data = await res.json();
+                    if (!res.ok) {
+                        setAuthErrorMsg(data.error || 'Invalid email or password.', 'authLiveError');
+                        return;
+                    }
+                    document.getElementById('authFormsView').style.display = 'none';
+                    document.getElementById('otpVerifyView').style.display = 'block';
+                    document.getElementById('otpBoxesLayer').style.display = 'none';
+                    document.getElementById('otpCircuitSvg').style.display = 'none';
+                    playVerifiedSuccessAnimation(
+                        `Welcome back, <strong>${escapeHtml(data.name || 'User')}</strong>.<br>Opening your NoteX workspace...`
+                    );
+                    return;
+                }
+
+                if (res.redirected && res.ok) {
+                    window.location.href = '/';
+                    return;
+                }
+
+                const rawText = await res.text();
+                const match = rawText.match(/class="auth-error"[^>]*>([^<]+)</i);
+                const cleanErr = match ? match[1].trim() : (rawText.length < 180 ? rawText.trim() : 'Invalid email or password.');
+                setAuthErrorMsg(cleanErr || 'Invalid email or password.', 'authLiveError');
+            } catch {
+                setAuthErrorMsg('Server se connection nahi ho paya. Check karein server chal raha hai.', 'authLiveError');
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerText = 'Sign In →';
+                }
+            }
+        });
+    }
+
+    function bootFinalPatch() {
+        const qEd = document.querySelector('#quillEditor .ql-editor');
+        if (qEd) qEd.dataset.placeholder = 'Write your note here...';
+        document.querySelectorAll('a[href="/auth/logout"]').forEach((a) => {
+            a.addEventListener('click', () => stopAlarmLoopOnly());
+        });
+        autoAdjustNoteTextColors();
+        renderUpcomingReminders();
+        bindCleanV3SignIn();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootFinalPatch);
+    } else {
+        bootFinalPatch();
+    }
+})();

@@ -2605,3 +2605,250 @@ body.is-desktop .mobile-vibrate-only { display: none !important; }
 .auth-divider {
     margin: 14px 0 12px !important;
 }
+/* =====================================================================
+   PHASE 14: GLASSY V3 CORNER-TRIANGLE MORPH CARD (60FPS, ZERO LAG)
+   ===================================================================== */
+
+.notex-v3-bg {
+    position: relative;
+    min-height: 100vh;
+    width: 100%;
+    background: radial-gradient(circle at 50% 42%, #081c36 0%, #030916 62%, #01040a 100%) !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 16px;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+/* Outer Chamfered Neon Border Shell (Top-Right & Bottom-Left 45deg Cut) */
+.v3-card-shell {
+    position: relative;
+    width: 100%;
+    max-width: 430px;
+    padding: 1.5px;
+    border-top-left-radius: 20px;
+    border-bottom-right-radius: 20px;
+    clip-path: polygon(
+        0 0,
+        calc(100% - 34px) 0,
+        100% 34px,
+        100% 100%,
+        34px 100%,
+        0 calc(100% - 34px)
+    );
+    background: linear-gradient(
+        135deg,
+        rgba(56, 189, 248, 0.72) 0%,
+        rgba(34, 211, 238, 0.22) 45%,
+        rgba(16, 185, 129, 0.58) 100%
+    );
+    filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 22px rgba(6, 182, 212, 0.16));
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+}
+
+.v3-card-shell.v3-contracted {
+    transform: scale(0.92);
+}
+
+.v3-card-inner {
+    position: relative !important;
+    width: 100%;
+    max-width: none !important;
+    padding: 24px 26px 22px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    border-top-left-radius: 19px !important;
+    border-bottom-right-radius: 19px !important;
+    clip-path: polygon(
+        0 0,
+        calc(100% - 33px) 0,
+        100% 33px,
+        100% 100%,
+        33px 100%,
+        0 calc(100% - 33px)
+    ) !important;
+    background: linear-gradient(160deg, rgba(11, 21, 40, 0.96) 0%, rgba(5, 11, 24, 0.98) 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.14) !important;
+    animation: none !important;
+    transform: none !important;
+    overflow: hidden !important;
+}
+
+.v3-card-inner::before,
+.v3-card-inner::after {
+    display: none !important;
+}
+
+/* Heading & Subtitle */
+.v3-heading-wrap {
+    margin-bottom: 14px;
+}
+
+.v3-heading {
+    margin: 0 0 4px;
+    font-size: 23px;
+    font-weight: 800;
+    color: #f8fafc;
+    letter-spacing: -0.35px;
+}
+
+.v3-heading span {
+    background: linear-gradient(90deg, #38bdf8, #22d3ee, #34d399);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.v3-sub {
+    margin: 0 !important;
+    font-size: 12.5px !important;
+    color: rgba(148, 163, 184, 0.88) !important;
+}
+
+/* Form Container Smooth Fade */
+.v3-forms-stage {
+    transition: opacity 0.22s ease, transform 0.24s ease;
+    will-change: opacity, transform;
+}
+
+.v3-forms-stage.v3-hidden {
+    opacity: 0;
+    transform: scale(0.96);
+    pointer-events: none;
+}
+
+/* Sleek Cyan CTA Button */
+.v3-cta-btn {
+    background: linear-gradient(90deg, #0284c7, #06b6d4, #10b981) !important;
+    box-shadow: 0 8px 24px rgba(6, 182, 212, 0.34);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.v3-cta-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 28px rgba(6, 182, 212, 0.48);
+}
+
+/* Bottom Switch Footer */
+.v3-switch-footer {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 12.5px;
+    color: rgba(148, 163, 184, 0.88);
+}
+
+.v3-switch-link {
+    background: none;
+    border: none;
+    color: #38bdf8;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+    padding: 2px 4px;
+    transition: color 0.2s ease;
+}
+
+.v3-switch-link:hover {
+    color: #67e8f9;
+    text-decoration: underline;
+}
+
+/* ==================== CORNER-TRIANGLE MORPH OVERLAY ==================== */
+.v3-morph-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.v3-center-aura {
+    position: absolute;
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(34, 211, 238, 0.42) 0%, rgba(6, 182, 212, 0.12) 48%, transparent 72%);
+    opacity: 0;
+    transform: scale(0.45);
+    transition: opacity 0.26s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity, transform;
+}
+
+.v3-morph-overlay.phase-lock .v3-center-aura {
+    opacity: 1;
+    transform: scale(1.22);
+}
+
+.v3-tri {
+    position: absolute;
+    width: 68px;
+    height: 68px;
+    opacity: 0;
+    filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.75));
+    transition:
+        transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.22s ease;
+    will-change: transform, opacity;
+}
+
+/* Resting Corner Offsets (Top-Left & Bottom-Right Corners of Card) */
+.v3-tri-tl {
+    transform: translate3d(-155px, -195px, 0) scale(1.05);
+}
+
+.v3-tri-br {
+    transform: translate3d(155px, 195px, 0) scale(1.05);
+}
+
+/* Phase 1: Appear at Corners */
+.v3-morph-overlay.phase-spawn .v3-tri {
+    opacity: 1;
+}
+
+/* Phase 2: Shoot Diagonally to Center & Lock into Glowing Split Square */
+.v3-morph-overlay.phase-lock .v3-tri-tl,
+.v3-morph-overlay.phase-lock .v3-tri-br {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.06);
+}
+
+/* Phase 3: Shoot Back to Corners & Fade Out */
+.v3-morph-overlay.phase-release .v3-tri-tl {
+    opacity: 0;
+    transform: translate3d(-155px, -195px, 0) scale(0.92);
+}
+
+.v3-morph-overlay.phase-release .v3-tri-br {
+    opacity: 0;
+    transform: translate3d(155px, 195px, 0) scale(0.92);
+}
+
+.v3-morph-overlay.phase-release .v3-center-aura {
+    opacity: 0;
+    transform: scale(1.45);
+}
+
+@media (max-width: 440px) {
+    .v3-card-inner {
+        padding: 20px 18px !important;
+    }
+    .v3-tri-tl {
+        transform: translate3d(-120px, -165px, 0) scale(0.95);
+    }
+    .v3-tri-br {
+        transform: translate3d(120px, 165px, 0) scale(0.95);
+    }
+    .v3-morph-overlay.phase-release .v3-tri-tl {
+        transform: translate3d(-120px, -165px, 0) scale(0.85);
+    }
+    .v3-morph-overlay.phase-release .v3-tri-br {
+        transform: translate3d(120px, 165px, 0) scale(0.85);
+    }
+}
