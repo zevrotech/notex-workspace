@@ -82,27 +82,64 @@ function createMailTransporter() {
 }
 
 async function sendOtpEmail(toEmail, userName, otpCode) {
+    const subject = `${otpCode} is your NoteX verification code`;
+    const text = `Hi ${userName},\n\nYour NoteX 6-digit verification code is: ${otpCode}\nThis code expires in 5 minutes.\n\nIf you did not request this, ignore this email.`;
+    const html = `
+        <div style="font-family:Arial,sans-serif;max-width:460px;margin:0 auto;background:#070d19;color:#e2e8f0;padding:28px;border-radius:18px;border:1px solid #1e3a5f;">
+            <h2 style="margin:0 0 8px;color:#38bdf8;">NoteX Verification</h2>
+            <p style="margin:0 0 18px;color:#94a3b8;font-size:14px;">Hi ${userName}, enter this 6-digit code to verify your email and unlock your workspace:</p>
+            <div style="font-size:32px;font-weight:800;letter-spacing:10px;text-align:center;background:#0f172a;color:#22d3ee;padding:16px;border-radius:12px;border:1px solid #0284c7;">
+                ${otpCode}
+            </div>
+            <p style="margin:18px 0 0;color:#64748b;font-size:12px;">Valid for 5 minutes. Never share this code with anyone.</p>
+        </div>
+    `;
+
+    // 1. Primary: Google Apps Script Webhook (Works 100% on Render)
+    const webhookUrl = (process.env.OTP_WEBHOOK_URL || '').trim();
+    if (webhookUrl) {
+        const res = await fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+                secret: (process.env.OTP_WEBHOOK_SECRET || 'NOTEX_OTP_2026').trim(),
+                to: toEmail,
+                subject,
+                text,
+                html,
+            }),
+            redirect: 'follow',
+        });
+
+        const raw = await res.text();
+        let data = null;
+        try {
+            data = JSON.parse(raw);
+        } catch {
+            console.error('[OTP Webhook Non-JSON]:', raw.slice(0, 200));
+            throw new Error('OTP webhook permission/URL invalid. Re-deploy Apps Script with Anyone access.');
+        }
+
+        if (!res.ok || !data.ok) {
+            console.error('[OTP Webhook Error]:', data?.error || res.status);
+            throw new Error(data?.error || 'OTP email delivery failed.');
+        }
+        return;
+    }
+
+    // 2. Fallback: Local SMTP
     const transporter = createMailTransporter();
     if (!transporter) {
-        throw new Error('OTP email service is not configured. Add SMTP_USER and SMTP_PASS in Render Environment.');
+        throw new Error('OTP email service is not configured. Add OTP_WEBHOOK_URL in Render Environment.');
     }
 
     const fromUser = (process.env.SMTP_USER || '').trim();
     await transporter.sendMail({
         from: `"NoteX Security" <${fromUser}>`,
         to: toEmail,
-        subject: `${otpCode} is your NoteX verification code`,
-        text: `Hi ${userName},\n\nYour NoteX 6-digit verification code is: ${otpCode}\nThis code expires in 5 minutes.\n\nIf you did not request this, ignore this email.`,
-        html: `
-            <div style="font-family:Arial,sans-serif;max-width:460px;margin:0 auto;background:#070d19;color:#e2e8f0;padding:28px;border-radius:18px;border:1px solid #1e3a5f;">
-                <h2 style="margin:0 0 8px;color:#38bdf8;">NoteX Verification</h2>
-                <p style="margin:0 0 18px;color:#94a3b8;font-size:14px;">Hi ${userName}, enter this 6-digit code to verify your email and unlock your workspace:</p>
-                <div style="font-size:32px;font-weight:800;letter-spacing:10px;text-align:center;background:#0f172a;color:#22d3ee;padding:16px;border-radius:12px;border:1px solid #0284c7;">
-                    ${otpCode}
-                </div>
-                <p style="margin:18px 0 0;color:#64748b;font-size:12px;">Valid for 5 minutes. Never share this code with anyone.</p>
-            </div>
-        `,
+        subject,
+        text,
+        html,
     });
 }
 
